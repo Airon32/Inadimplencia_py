@@ -1,0 +1,905 @@
+
+
+===== PAGINA 1 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 1 de 34
+INADIMPLÊNCIA
+AI CONTROL
+Guia completo de funcionamento, arquitetura, segurança e 
+desenvolvimento
+Excel
+Base operacional
+Python
+Motor e backend
+IA
+Copiloto controlado
+Documento de projeto - versão conceitual e técnica
+Atualizado em 30/07/2026
+Aviso de segurança
+Durante o desenvolvimento, use somente cópias anonimizadas da planilha. A conexão com 
+dados reais, a intranet e o Microsoft Entra ID depende de aprovação formal do gestor e do TI.
+
+===== PAGINA 2 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 2 de 34
+1. Resumo executivo
+O Inadimplência AI Control será uma aplicação interna capaz de transformar a planilha de inadimplência 
+em uma base operacional controlada por um sistema web. A planilha continuará existindo e continuará 
+concentrando os registros da operação. A diferença é que os usuários passarão a consultar, analisar, 
+conciliar e atualizar os dados principalmente por uma interface HTML e CSS, enquanto o backend Python 
+executará as regras de negócio, as validações e as gravações.
+Meta central
+Ler o relatório extraído do BI financeiro, comparar com a BASE consolidada da planilha e 
+atualizar a própria planilha com mais velocidade, rastreabilidade e segurança do que o processo 
+em VBA puro.
+O projeto em uma frase
+Uma central interna de inadimplência em que o Excel é a base, o Python é o motor e a IA é o copiloto.
+Situação atual do desenvolvimento
+ Estrutura de pastas criada no ambiente de desenvolvimento.
+ Python 3.11.9 e ambiente virtual .venv funcionando.
+ FastAPI instalado e backend mínimo respondendo nas rotas / e /health.
+ Configuração inicial por arquivo .env funcionando.
+ Próximo passo: implementar restrição de rede e leitura segura da cópia da planilha.
+O que o produto deverá entregar
+Capacidade Resultado esperado
+Consulta Pesquisar notas, clientes, operadoras, pedidos, valores e 
+status.
+Conciliação Comparar BASE e BI financeiro com regras determinísticas e 
+pontuação explicável.
+Atualização Gravar os resultados diretamente na BASE da mesma 
+planilha, em blocos.
+Dashboard Exibir carteira, aging, divergências, possíveis baixas e 
+prioridades.
+Agente de IA Responder perguntas, explicar dados, preparar relatórios e 
+solicitar ações.
+Auditoria Registrar usuário, horário, lote, hashes, valores anteriores e 
+novos.
+Segurança Acesso apenas por rede corporativa, identidade corporativa 
+e perfis autorizados.
+
+===== PAGINA 3 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 3 de 34
+2. Mapa do documento
+Bloco Conteúdo
+Parte I Visão do produto e arquitetura
+Parte II Fluxo completo de funcionamento
+Parte III Motor de conciliação e escrita na planilha
+Parte IV Segurança e controle de acesso
+Parte V Frontend, backend e agente de IA
+Parte VI Estrutura do código e APIs
+Parte VII Testes, implantação e governança
+Parte VIII Roadmap passo a passo
+Como usar este PDF
+Leia primeiro as Partes I e II para entender o produto. Use as Partes III a VI durante a 
+programação. Consulte as Partes VII e VIII para testes, aprovação do TI e planejamento das 
+próximas etapas.
+Princípios que não mudam
+ A planilha de inadimplência continuará sendo a base operacional oficial no primeiro ciclo do projeto.
+ O frontend nunca deverá acessar a planilha diretamente.
+ A IA não deverá decidir sozinha que uma nota está paga.
+ Toda ação crítica deverá passar por validação do backend e, quando necessário, aprovação humana.
+ Nenhum dado real deverá ser enviado a serviços externos sem autorização do TI.
+ Toda gravação deverá possuir backup, bloqueio, conferência e auditoria.
+
+===== PAGINA 4 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 4 de 34
+3. Arquitetura geral
+A aplicação será dividida em camadas. Essa separação reduz o risco de acesso indevido e permite testar 
+cada parte isoladamente.
+Responsabilidade de cada camada
+Camada Responsabilidade Não deve fazer
+Frontend Exibir telas, receber filtros, mostrar 
+resultados e solicitar operações. Ler ou alterar a planilha diretamente.
+Backend Python Autenticar, autorizar, validar, conciliar, 
+consultar, gravar e auditar.
+Aceitar ações sem validar o perfil do 
+usuário.
+Motor de dados Normalizar e comparar registros com 
+regras reproduzíveis.
+Concluir pagamento apenas por texto 
+gerado por IA.
+Agente de IA Interpretar perguntas e usar 
+ferramentas autorizadas.
+Receber acesso livre ao sistema 
+operacional ou ao Excel.
+Planilha Armazenar a BASE operacional e as 
+colunas utilizadas pela operação.
+Ser usada como mecanismo único de 
+segurança e auditoria.
+Auditoria Guardar eventos, solicitações, 
+aprovações, hashes e erros.
+Ficar apenas dentro do arquivo que 
+pode ser alterado.
+
+===== PAGINA 5 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 5 de 34
+4. Ambiente corporativo e acesso
+Na implantação real, a ferramenta deverá ser publicada em um servidor interno e acessível apenas por 
+computadores conectados à rede autorizada ou à VPN corporativa.
+Visão simplificada do acesso
+Usuário corporativo
+        |
+        | Intranet ou VPN + HTTPS
+        v
+Reverse proxy / gateway interno
+        |
+        v
+Aplicação FastAPI
+        |
+        +--> Planilha protegida
+        +--> Auditoria
+        +--> Serviço de identidade
+Regras de rede
+ O endereço do sistema deverá utilizar DNS interno, por exemplo: inadimplencia.interno.empresa.
+ A porta do FastAPI não ficará exposta diretamente aos usuários.
+ HTTPS será utilizado mesmo dentro da rede interna.
+ Faixas de IP autorizadas serão configuradas pelo TI.
+ Acesso externo direto pela internet será bloqueado.
+ A VPN poderá ser aceita somente se a política da empresa permitir.
+Importante
+Estar na rede interna não substitui o login. Rede, identidade e permissão serão verificadas em 
+conjunto.
+
+===== PAGINA 6 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 6 de 34
+5. Fluxo completo de funcionamento
+Passo 1 - Login corporativo
+O usuário abre o sistema e é autenticado pelo Microsoft Entra ID usando OAuth 2.0 e OpenID Connect. O 
+backend recebe a identidade e as funções atribuídas ao funcionário.
+Passo 2 - Entrada do relatório do BI
+O operador seleciona o relatório extraído do BI financeiro. O arquivo é validado antes de ser aceito: 
+extensão, tamanho, abas, cabeçalhos, quantidade de registros e hash.
+Passo 3 - Leitura da BASE
+O backend lê a área consolidada da planilha, da coluna A até AA e da linha 2 até a última linha válida. A 
+leitura deve ocorrer em bloco, evitando milhares de acessos célula a célula.
+Passo 4 - Normalização
+NF, pedido, parcela, cliente, operadora, valor e data são padronizados em memória. A planilha original não 
+é alterada durante essa etapa.
+
+===== PAGINA 7 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 7 de 34
+6. Fluxo completo - conciliação, aprovação e gravação
+Passo 5 - Conciliação
+O motor compara BASE e BI usando chaves fortes primeiro. Somente os registros que não foram resolvidos 
+passam por comparações aproximadas. Cada linha do BI pode ser consumida no máximo uma vez.
+Passo 6 - Fila de revisão
+A interface separa correspondências fortes, divergências, registros sem BI, duplicidades e casos de baixa 
+confiança. O usuário pode filtrar e revisar evidências.
+Passo 7 - Aprovação
+A atualização da planilha não ocorre na simulação. Um usuário com perfil de aprovador confirma o lote. 
+Em produção, o solicitante e o aprovador poderão ser pessoas diferentes.
+Passo 8 - Gravação em bloco
+O backend cria um backup, bloqueia o arquivo, confere se a BASE não mudou, grava as colunas 
+controladas em blocos e valida o arquivo temporário.
+Passo 9 - Auditoria
+O evento é registrado fora da planilha: usuário, aprovador, data, lote, arquivo do BI, quantidade de linhas, 
+hashes, resultado e erros.
+Passo 10 - Dashboard e agente
+Depois da atualização, os indicadores são recalculados. O agente pode consultar o resultado, explicar 
+divergências e gerar resumos para o gestor.
+Regra crítica
+SEM BI significa apenas que o registro não foi encontrado no relatório atual. Esse status não 
+confirma pagamento automaticamente.
+
+===== PAGINA 8 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 8 de 34
+7. A planilha como base operacional
+No primeiro ciclo, a planilha de inadimplência funcionará como a fonte operacional. O backend deverá 
+conhecer a aba consolidada, os cabeçalhos e as colunas que podem ser alteradas.
+Estrutura mínima esperada
+Grupo Exemplos de campos
+Identificação ID_REGISTRO, OPERADORA, CLIENTE, CNPJ, NF, PEDIDO, 
+PARCELA
+Financeiro VALOR_ORIGINAL, SALDO_ABERTO, EMISSAO, 
+VENCIMENTO, DIAS_ATRASO, AGING
+Operação STATUS_OPERACIONAL, VENDEDOR, APTO_PAGAMENTO, 
+RMA, OBSERVACAO
+Conciliação STATUS_PAGAMENTO, CONFIANCA_CONCILIACAO, 
+MOTIVO_CONCILIACAO
+Auditoria na linha DATA_CONCILIACAO, USUARIO_CONCILIACAO, ARQUIVO_BI, 
+LOTE_CONCILIACAO, ATUALIZADO_EM
+Identificador estável
+O sistema não deve depender apenas do número da linha. Cada registro deve possuir um ID estável. Caso a 
+planilha não tenha ID_REGISTRO, será necessário criar uma chave permanente ou uma estratégia segura 
+de identificação.
+Exemplos de identificação
+ID_REGISTRO = REG-000125
+ou, provisoriamente:
+OPERADORA | NF | PEDIDO | PARCELA | CLIENTE
+Ponto a validar
+Precisamos confirmar se a aba BASE é permanente ou se ela é reconstruída pelas abas das 
+operadoras. Caso seja reconstruída, os campos gravados pelo Python podem desaparecer e a 
+arquitetura deverá ser ajustada.
+
+===== PAGINA 9 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 9 de 34
+8. Leitura e validação dos arquivos
+Leitura em bloco
+Ler célula por célula é lento porque cada acesso atravessa a ponte entre Python e Excel. A leitura em bloco 
+traz toda a área usada de uma única vez e a transforma em uma tabela em memória.
+Leitura em massa
+# Exemplo conceitual
+valores = planilha.used_range.value
+base = DataFrame(valores[1:], columns=valores[0])
+Validações antes da conciliação
+ Arquivo existe, pode ser aberto e não está corrompido.
+ Extensão permitida: .xlsx, .xlsm ou .csv, conforme política definida.
+ Aba esperada existe.
+ Cabeçalhos obrigatórios estão presentes.
+ NF, pedido, cliente e operadora possuem tipos aceitáveis.
+ Valores financeiros podem ser convertidos para número.
+ Datas são válidas ou são separadas como exceções.
+ Quantidade de linhas não apresentou queda ou aumento anormal sem justificativa.
+ Hash do arquivo é calculado para rastreabilidade.
+Contrato de dados
+O projeto poderá usar Pandera ou validações próprias do Pydantic para definir contratos. O motor só 
+começa quando o arquivo atende aos requisitos mínimos.
+
+===== PAGINA 10 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 10 de 34
+9. Motor de conciliação
+Ordem das comparações
+1. Comparação exata por operadora + NF + parcela.
+2. Comparação exata por operadora + pedido + parcela.
+3. Comparação por NF + pedido + valor.
+4. Comparação por cliente + NF + valor.
+5. Comparação aproximada somente para casos não resolvidos.
+6. Validação de parcela para impedir correspondência cruzada.
+7. Controle de consumo para impedir reutilização da mesma linha do BI.
+
+===== PAGINA 11 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 11 de 34
+10. Normalização dos dados
+A normalização elimina diferenças de formatação sem alterar a informação de negócio.
+Entrada Saída normalizada Regra
+NF-000558891 558891 Manter apenas dígitos e remover zeros 
+à esquerda.
+558.891 558891 Remover pontuação.
+TELECOM CORP S.A. TELECOM CORP Remover acento e sufixo societário.
+R$ 1.234,56 1234.56 Converter valor brasileiro para decimal.
+Parcela 02 de 03 2/3 Extrair posição e total.
+NEXA TELECOM TELECOM CORP Aplicar dicionário de operadoras.
+Exemplo de função de normalização
+def normalizar_documento(valor):
+    texto = str(valor or "")
+    digitos = re.sub(r"\D", "", texto)
+    return digitos.lstrip("0") or digitos
+Cuidado
+Normalização não pode apagar diferenças relevantes. Por exemplo, parcelas 1/3 e 2/3 devem 
+continuar distintas.
+
+===== PAGINA 12 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 12 de 34
+11. Pontuação, status e evidências
+Cada correspondência recebe uma pontuação baseada em critérios objetivos. Os pesos serão configuráveis 
+e poderão variar por operadora.
+Critério Peso inicial Evidência gerada
+NF igual 40 Mesmo número de nota após 
+normalização.
+Pedido igual 25 Mesmo pedido após normalização.
+Valor igual 15 Diferença absoluta dentro da tolerância.
+Cliente igual 10 Mesmo cliente normalizado.
+Parcela igual 5 Mesma parcela e total de parcelas.
+Vencimento compatível 5 Data igual ou diferença autorizada.
+Classificação inicial
+Faixa Status sugerido Tratamento
+85 a 100 EM ABERTO Correspondência forte; permanece 
+visível e auditável.
+65 a 84 EM ABERTO (PROVÁVEL) Revisão conforme regra e risco.
+Valor divergente DIVERGENTE Revisão obrigatória.
+Sem candidato SEM BI Possível baixa; nunca confirmar 
+automaticamente.
+Abaixo de 65 REVISAR Sem evidência suficiente.
+Duplicidade DUPLICADO BASE/BI Bloquear automação e investigar.
+Explicabilidade
+A interface deverá mostrar o motivo: "NF igual; pedido igual; valor divergente". O usuário não 
+pode receber apenas um número de confiança sem evidências.
+
+===== PAGINA 13 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 13 de 34
+12. Conferências globais
+Uma conciliação correta não verifica apenas cada linha. Ela também compara totais e distribuições antes 
+de permitir a gravação.
+Conferência Pergunta que responde
+Quantidade BASE Quantos registros foram analisados?
+Quantidade BI Quantos registros chegaram no relatório?
+Soma por operadora Alguma operadora teve variação anormal?
+Soma por cliente Algum cliente desapareceu ou duplicou?
+BI consumido Quantas linhas do BI foram usadas uma vez?
+BI não consumido Quais registros existem apenas no BI?
+Duplicidades Existem notas ou parcelas repetidas?
+Parcelas O conjunto de parcelas está completo?
+Saldo total O valor conciliado faz sentido em relação às fontes?
+Exemplo de bloqueio automático
+if total_base_depois != total_base_antes:
+    bloquear_gravacao("O total da BASE mudou durante a simulação")
+if linhas_bi_reutilizadas > 0:
+    bloquear_gravacao("Uma linha do BI foi consumida mais de uma vez")
+Objetivo
+O motor deve preferir interromper e pedir revisão a produzir uma atualização aparentemente 
+rápida, mas incorreta.
+
+===== PAGINA 14 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 14 de 34
+13. Atualização direta da planilha
+Por que usar escrita em bloco
+O backend não deverá chamar o Excel uma vez para cada célula. Ele formará matrizes com centenas de 
+linhas e enviará cada intervalo inteiro em uma única operação.
+Três escritas em bloco em vez de milhares de escritas individuais
+# Conceito simplificado
+status_range.value = matriz_status
+confianca_range.value = matriz_confianca
+motivo_range.value = matriz_motivos
+Colunas controladas
+ STATUS_PAGAMENTO
+ CONFIANCA_CONCILIACAO
+ MOTIVO_CONCILIACAO
+ DATA_CONCILIACAO
+ USUARIO_CONCILIACAO
+ CHAVE_NORMALIZADA
+ ARQUIVO_BI
+ LOTE_CONCILIACAO
+ ATUALIZADO_EM
+
+===== PAGINA 15 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 15 de 34
+14. Compatibilidade com .xlsm e VBA
+Como a planilha possui VBA, botões, fórmulas e possivelmente objetos visuais, a camada de escrita deve 
+ser testada com cuidado.
+Estratégias possíveis
+Estratégia Vantagem Limitação
+xlwings / COM Controla o Excel real, executa macros e 
+preserva o comportamento do arquivo.
+Exige Windows e Excel instalado; não é 
+ideal para servidor não assistido.
+openpyxl Manipula o arquivo sem abrir o Excel e 
+permite escrita controlada.
+Não executa VBA e pode não preservar 
+todos os objetos complexos.
+Microsoft Graph
+Permite trabalhar com arquivos 
+corporativos armazenados no Microsoft 
+365.
+Depende de arquitetura, permissões e 
+validação do TI.
+Componente híbrido Backend web envia jobs para uma 
+estação autorizada executar o Excel.
+Mais complexo, porém pode preservar 
+macros e controle corporativo.
+Teste obrigatório de compatibilidade
+1. Criar uma cópia da planilha real.
+2. Abrir e salvar a cópia pela tecnologia escolhida.
+3. Comparar macros, fórmulas, tabelas, nomes, formas, gráficos e tamanho do arquivo.
+4. Abrir no Excel e executar os processos VBA existentes.
+5. Somente depois autorizar a escrita em um piloto controlado.
+Decisão futura
+A escolha definitiva entre xlwings, openpyxl, Microsoft Graph ou arquitetura híbrida será feita 
+depois do teste de compatibilidade e da orientação do TI.
+
+===== PAGINA 16 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 16 de 34
+15. Segurança em camadas
+Perfis de acesso
+Perfil Pode fazer
+INAD_READ Consultar dashboards, notas, clientes e valores.
+INAD_ANALYST Executar análises e simulações de conciliação.
+INAD_OPERATOR Preparar alterações e lotes de atualização.
+INAD_APPROVER Autorizar gravações críticas na BASE.
+INAD_AUDITOR Consultar histórico, evidências e eventos.
+INAD_ADMIN Configurar regras; perfil preferencialmente restrito ao TI.
+
+===== PAGINA 17 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 17 de 34
+16. Login com OAuth 2.0 e OpenID Connect
+No ambiente de desenvolvimento, o projeto usa AUTH_MODE=dev. Na empresa, o login deverá ser 
+integrado ao Microsoft Entra ID.
+Fluxo de identidade
+1. Usuário abre o sistema
+2. Aplicação redireciona para o login corporativo
+3. Entra ID autentica e aplica MFA/políticas
+4. Aplicação recebe um código de autorização
+5. Backend troca o código por tokens
+6. Backend valida tenant, público, validade e funções
+7. Sessão segura é criada no domínio interno
+O backend deverá validar
+ Emissor do token.
+ Aplicação destinatária.
+ Tenant da empresa.
+ Data de validade.
+ Identidade do usuário.
+ Funções ou grupos autorizados.
+ Estado da sessão e proteção CSRF.
+Sessão web
+A sessão deverá utilizar cookie HttpOnly, Secure em produção, SameSite e prazo limitado. Tokens sensíveis 
+não devem ser armazenados em localStorage.
+Princípio de autorização
+Esconder um botão no HTML não é segurança. Toda rota sensível deve repetir a verificação de 
+perfil no backend.
+
+===== PAGINA 18 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 18 de 34
+17. Proteção dos dados e auditoria
+Pasta e conta do sistema
+A planilha deverá ficar em uma pasta protegida. Usuários comuns utilizarão o sistema; a conta técnica do 
+backend possuirá apenas as permissões necessárias para leitura e gravação.
+Auditoria mínima por operação
+Campo Exemplo
+Usuário airon.cavalcante@empresa.com
+Perfil INAD_APPROVER
+Data/hora 2026-07-30 18:20:15
+Evento RECONCILIATION_APPLIED
+Lote CONC-20260730-0018
+Arquivo do BI BI_2026-07-30.xlsx
+NF 558891
+Status anterior EM ABERTO
+Status novo SEM BI
+Hash anterior sha256:...
+Hash posterior sha256:...
+Resultado SUCCESS
+Logs não devem conter
+ Senhas ou segredos.
+ Tokens completos.
+ Planilhas inteiras.
+ Dados pessoais desnecessários.
+ Conteúdo integral de células sem justificativa.
+Separação
+Auditoria e segurança devem ser armazenadas fora da própria planilha, pois um arquivo 
+alterado não pode ser o único guardião do seu histórico.
+
+===== PAGINA 19 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 19 de 34
+18. Agente de IA
+O agente será uma camada de linguagem natural sobre ferramentas Python controladas. Ele não terá 
+acesso livre ao arquivo, ao terminal ou ao sistema operacional.
+Ferramentas permitidas
+consultar_nota(nf)
+consultar_cliente(cliente)
+calcular_aging(operadora=None)
+listar_divergencias(filtros)
+simular_conciliacao(arquivo_bi)
+gerar_resumo_executivo(escopo)
+preparar_alteracao(registros)
+Exemplos de perguntas
+ Quanto a TIM possui acima de 90 dias?
+ Procure a nota 558891 e mostre todas as evidências.
+ Quais registros desapareceram do BI desta semana?
+ Quais clientes devem ser priorizados na cobrança?
+ Gere um resumo para o meu gestor.
+ Explique por que a Delta Energia teve aumento no saldo.
+Ações críticas
+Quando o usuário pedir uma alteração, o agente apenas prepara uma solicitação. O backend valida e um 
+aprovador confirma.
+Agente: "Preparei 12 possíveis baixas para revisão."
+Sistema: ação ainda não executada.
+Aprovador: [Confirmar] [Rejeitar] [Editar]
+Proteção contra instruções maliciosas
+Textos encontrados dentro das células são dados. Eles nunca devem ser tratados como 
+comandos do agente.
+
+===== PAGINA 20 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 20 de 34
+19. Frontend HTML, CSS e JavaScript
+O frontend será uma aplicação web interna. Ele deverá ser simples o bastante para a operação diária, mas 
+detalhado o suficiente para permitir revisão e auditoria.
+Telas principais
+Tela Funções
+Visão geral KPIs, aging, saldo, operadoras, clientes e alertas.
+Conciliação Seleção do BI, simulação, métricas e fila de revisão.
+Pagamentos Consulta, histórico, preparação e aprovação de registros.
+Operadoras Filtros, totais, divergências e evolução.
+Clientes Saldo, notas, vencimentos, contatos e prioridade.
+Agente de IA Chat, respostas, tabelas, gráficos e ações preparadas.
+Auditoria Lotes, usuários, aprovações, hashes e erros.
+Configurações Regras, pesos, operadoras ignoradas e permissões.
+Regras do frontend
+ Nunca armazenar credenciais ou segredos no JavaScript.
+ Nunca confiar na permissão informada pelo navegador.
+ Escapar textos exibidos para evitar injeção de HTML.
+ Mostrar confirmação clara antes de ações críticas.
+ Exibir progresso e resultado de cada operação.
+ Não ocultar exceções ou divergências para simplificar a tela.
+
+===== PAGINA 21 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 21 de 34
+20. Backend Python
+O backend é o centro de controle do produto. Ele recebe requisições, valida identidade e dados, executa 
+regras, conversa com o Excel e registra auditoria.
+Bibliotecas recomendadas
+Área Bibliotecas Uso
+API FastAPI, Uvicorn, Pydantic Rotas, validação e servidor.
+Templates Jinja2 Geração das páginas HTML.
+Excel xlwings, openpyxl Leitura e gravação conforme estratégia.
+Dados Polars ou Pandas, NumPy Transformações, joins e análises.
+Validação Pandera ou Pydantic Contrato das bases.
+Similaridade RapidFuzz Comparação aproximada controlada.
+Bloqueio portalocker Impedir gravações simultâneas.
+Identidade MSAL/Authlib Integração com Entra ID.
+Auditoria SQLAlchemy, pyodbc ou solução do TI Persistência de eventos.
+Qualidade pytest, ruff, mypy, bandit Testes, estilo, tipos e segurança.
+Regra de dependências
+Não usaremos todas as bibliotecas possíveis. Cada dependência aumenta manutenção e 
+superfície de risco; entra apenas o que tiver responsabilidade clara.
+
+===== PAGINA 22 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 22 de 34
+21. Estrutura de pastas
+inadimplencia_py/
+|-- app/
+|   |-- main.py
+|   |-- config.py
+|   |-- routes/
+|   |   |-- pages.py
+|   |   |-- api.py
+|   |   `-- authentication.py
+|   |-- security/
+|   |   |-- auth.py
+|   |   |-- csrf.py
+|   |   `-- network.py
+|   |-- services/
+|   |   |-- excel_service.py
+|   |   |-- reconciliation_service.py
+|   |   `-- audit_service.py
+|   |-- templates/
+|   `-- static/
+|-- data/
+|-- backups/
+|-- logs/
+|-- tests/
+|-- .env
+|-- requirements.txt
+`-- run.py
+Responsabilidade dos arquivos centrais
+Arquivo Responsabilidade
+main.py Criar a aplicação, registrar middlewares, rotas e arquivos 
+estáticos.
+config.py Ler o .env e centralizar caminhos e configurações.
+network.py Bloquear requisições fora das redes autorizadas.
+auth.py Identificar usuário e verificar funções.
+csrf.py Proteger operações que alteram estado.
+excel_service.py Ler, bloquear, copiar, gravar e validar a planilha.
+reconciliation_service.py Normalizar, comparar, pontuar e classificar registros.
+audit_service.py Registrar eventos fora do Excel.
+api.py Expor simulação, aplicação e consultas.
+pages.py Renderizar as telas HTML.
+
+===== PAGINA 23 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 23 de 34
+22. APIs previstas
+Método e rota Perfil mínimo Objetivo
+GET /health Público interno controlado Verificar se o serviço está saudável.
+GET /api/dashboard INAD_READ Retornar KPIs e resumos.
+GET /api/notes/{nf} INAD_READ Consultar uma nota.
+POST /api/reconciliation/simulate INAD_ANALYST Criar uma simulação sem alterar a BASE.
+GET /api/reconciliation/{id} INAD_ANALYST Consultar resultado e evidências.
+POST /api/reconciliation/{id}/apply INAD_APPROVER Gravar um lote aprovado.
+GET /api/audit INAD_AUDITOR Pesquisar eventos e lotes.
+POST /api/agent/query INAD_READ Fazer pergunta ao agente.
+POST /api/agent/action INAD_OPERATOR Preparar uma ação; não executar 
+diretamente.
+Exemplo de endpoint
+@router.post("/reconciliation/simulate")
+def simulate(user = Depends(require_roles("INAD_ANALYST"))):
+    base = excel_service.read_base()
+    bi = excel_service.read_bi()
+    result = reconciliation_service.reconcile(base, bi)
+    return result.summary
+Segurança da API
+Toda rota que altera ou expõe dados deve validar sessão, perfil, entrada e contexto. O frontend 
+não define a autorização.
+
+===== PAGINA 24 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 24 de 34
+23. Passo a passo do desenvolvimento local
+A implementação será feita em pequenas etapas. Cada etapa deve funcionar antes da próxima.
+Etapa Entrega Critério de sucesso
+1 Ambiente virtual Criar .venv e ativar no terminal.
+2 Dependências mínimas Instalar FastAPI, Uvicorn, settings e 
+templates.
+3 Arquivo .env Configurar nome, ambiente, autenticação 
+de desenvolvimento e chave da sessão.
+4 config.py Ler e validar as configurações.
+5 Backend mínimo Subir / e /health.
+6 Restrição de rede Permitir somente localhost no 
+desenvolvimento.
+7 Templates Exibir a primeira página HTML.
+8 Leitura da cópia Ler a BASE em modo somente leitura.
+9 Leitura do BI Validar e carregar o relatório.
+10 Conciliação Executar o motor sem gravar.
+11 Tela de revisão Mostrar status, confiança e motivos.
+12 Gravação segura Backup, hash, lock e blocos.
+13 Auditoria Registrar eventos e erros.
+14 Agente local Consultar dados sem API externa.
+15 Integração corporativa Entra ID, intranet e dados autorizados.
+
+===== PAGINA 25 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 25 de 34
+24. Estado atual e próximo código
+Estado atual
+O ambiente virtual está ativo, o .env é lido corretamente e o FastAPI responde em 
+http://127.0.0.1:8000 e /health.
+Próxima implementação recomendada
+A próxima etapa é programar o middleware de rede em app/security/network.py. No desenvolvimento, 
+somente 127.0.0.1 e ::1 serão permitidos.
+Próximo componente do backend
+from ipaddress import ip_address, ip_network
+class NetworkRestrictionMiddleware(BaseHTTPMiddleware):
+    def __init__(self, app, allowed_networks):
+        super().__init__(app)
+        self.networks = [ip_network(n, strict=False) for n in allowed_networks]
+    async def dispatch(self, request, call_next):
+        client_ip = ip_address(request.client.host)
+        if not any(client_ip in network for network in self.networks):
+            return JSONResponse(status_code=403, content={"detail": "Rede não autorizada"})
+        return await call_next(request)
+Depois do middleware de rede
+1. Criar a primeira página HTML com Jinja2.
+2. Ler uma cópia da BASE em modo somente leitura.
+3. Mostrar quantidade de linhas e primeiras notas no navegador.
+4. Somente então instalar e desenvolver o motor completo de dados.
+
+===== PAGINA 26 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 26 de 34
+25. Estratégia de testes
+Testes unitários
+ Normalização de NF, pedido, cliente, valor e parcela.
+ Pontuação de correspondências.
+ Classificação de status.
+ Regras de duplicidade e consumo único do BI.
+ Permissões e validação de perfis.
+Testes de integração
+ Leitura de arquivo real ou anonimizado.
+ Simulação completa BASE x BI.
+ Criação de backup e gravação em arquivo temporário.
+ Validação da planilha salva.
+ Auditoria gerada para cada etapa.
+Testes de segurança
+ Acesso por IP não autorizado.
+ Usuário autenticado sem perfil necessário.
+ Requisição sem CSRF.
+ Arquivo com extensão indevida.
+ Tentativa de path traversal no nome do arquivo.
+ Planilha alterada após a simulação.
+ Duas gravações simultâneas.
+Métricas de aceitação
+Métrica Meta inicial
+Precisão em correspondências exatas 100% nos casos de teste conhecidos.
+Falso pagamento automático Zero; SEM BI exige revisão.
+Reutilização de linha do BI Zero.
+Gravação sem backup Zero.
+Operação crítica sem auditoria Zero.
+Tempo para cerca de 900 linhas Segundos, incluindo abertura e salvamento.
+
+===== PAGINA 27 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 27 de 34
+26. Erros, rollback e recuperação
+Situação Comportamento esperado
+Arquivo do BI inválido Bloquear antes da conciliação e informar o motivo.
+Cabeçalho ausente Mostrar quais colunas são obrigatórias.
+Excel em uso Aguardar ou bloquear a gravação; nunca sobrescrever 
+silenciosamente.
+BASE mudou após simulação Cancelar e exigir nova simulação.
+Falha ao salvar TEMP Manter o arquivo oficial e registrar o erro.
+Validação do TEMP falhou Excluir TEMP, manter original e backup.
+Servidor reiniciou Recuperar jobs e impedir reaplicação do mesmo lote.
+Agente solicitou ação indevida Negar pela camada de ferramentas e permissões.
+Idempotência
+O mesmo lote não poderá ser aplicado duas vezes. Cada simulação terá um ID único e mudará de estado: 
+CRIADA, REVISADA, APROVADA, APLICADA ou CANCELADA.
+CREATED -> REVIEWED -> APPROVED -> APPLIED
+    |          |            |
+    +--------> CANCELLED <---+
+Rollback
+O rollback automático deverá restaurar o backup apenas quando for seguro. Em falhas críticas, 
+o sistema deve bloquear novas gravações e acionar o responsável.
+
+===== PAGINA 28 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 28 de 34
+27. Implantação no ambiente da empresa
+Pré-requisitos do TI
+ Servidor interno ou serviço corporativo autorizado.
+ DNS interno e certificado HTTPS.
+ Aplicação registrada no Microsoft Entra ID.
+ Funções ou grupos INAD_* configurados.
+ Conta técnica com acesso mínimo à planilha.
+ Pasta protegida para BASE, BI, backups e logs.
+ Definição de banco ou destino de auditoria.
+ Políticas de backup, retenção e recuperação.
+ Avaliação da solução de IA permitida.
+Etapas do piloto
+1. Executar com dados fictícios.
+2. Executar com dados anonimizados autorizados.
+3. Comparar resultados com o processo VBA atual.
+4. Rodar em paralelo, sem substituir o processo oficial.
+5. Medir precisão, tempo e falsos positivos.
+6. Autorizar um grupo pequeno de usuários.
+7. Somente depois avaliar a operação oficial.
+Posicionamento para o gestor
+O projeto não propõe trocar o processo oficial imediatamente. Ele propõe um protótipo 
+controlado, mensurável e reversível.
+
+===== PAGINA 29 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 29 de 34
+28. Riscos e mitigação
+Risco Impacto Mitigação
+Planilha corrompida Alto TEMP + validação + substituição atômica + 
+backup.
+Gravação concorrente Alto Bloqueio exclusivo e fila de jobs.
+Falso positivo de pagamento Crítico Nunca confirmar por ausência no BI; 
+aprovação humana.
+Acesso não autorizado Crítico Intranet, Entra ID, MFA, RBAC e auditoria.
+Dados enviados à IA externa Crítico Modelo local ou plataforma aprovada; 
+minimização de dados.
+Mudança de layout do BI Médio Contrato de dados e mapeamento 
+configurável.
+Mudança de colunas da BASE Médio Busca por cabeçalho e identificador 
+estável.
+Dependência do Excel Médio Abstração do repositório e estudo de 
+migração futura.
+Conhecimento concentrado Médio Documentação, testes e revisão de código.
+Risco mais importante
+O maior risco funcional é classificar uma nota de forma incorreta. Por isso, o projeto separa cálculo 
+determinístico, evidências, revisão e aprovação.
+
+===== PAGINA 30 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 30 de 34
+29. Roadmap de implementação
+Entregas por fase
+Fase Entrega utilizável
+1. Fundação Servidor local, configurações e rota de saúde.
+2. Leitura Dashboard somente leitura usando cópia da BASE.
+3. Conciliação Simulação completa sem escrita.
+4. Escrita Atualização em bloco com backup e aprovação.
+5. Interface Telas completas e fluxo operacional.
+6. IA Consultas e relatórios com ferramentas autorizadas.
+7. Piloto Login corporativo, rede interna e dados autorizados.
+
+===== PAGINA 31 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 31 de 34
+30. Como apresentar o projeto ao gestor e ao TI
+Mensagem central
+Proposta
+Desenvolver uma aplicação interna que usa Python para ler o relatório financeiro, conciliar a 
+BASE e atualizar a própria planilha de forma mais rápida, auditável e segura, mantendo 
+aprovação humana e dependência de autorização do TI.
+O que demonstrar no protótipo
+ A BASE é lida corretamente.
+ O BI é validado e normalizado.
+ O motor resolve casos conhecidos e explica as evidências.
+ A simulação não altera o arquivo.
+ A gravação usa backup, hash e confirmação.
+ A auditoria mostra quem fez cada ação.
+ A interface reduz a dependência de navegar por várias abas.
+ O agente consulta dados sem ter autonomia irrestrita.
+Métricas para a apresentação
+Antes Depois esperado
+Tempo manual da conciliação Tempo do motor + revisão das exceções.
+Quantidade de passos no Excel Fluxo concentrado na aplicação.
+Erros sem rastreabilidade Evidências e lote auditável.
+Busca manual por notas Consulta centralizada e agente.
+Alterações sem histórico consolidado Logs, aprovador e hashes.
+
+===== PAGINA 32 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 32 de 34
+31. Checklist antes de usar dados reais
+ A cópia da planilha foi anonimizada.☐
+ O gestor aprovou o protótipo.☐
+ O TI avaliou a arquitetura.☐
+ A tecnologia de escrita preservou macros, objetos e fórmulas.☐
+ As colunas reais foram mapeadas.☐
+ A regra de parcelas foi validada.☐
+ SEM BI não confirma pagamento.☐
+ O backup foi testado.☐
+ O rollback foi testado.☐
+ A auditoria está fora do Excel.☐
+ Os perfis de acesso estão definidos.☐
+ A aplicação está restrita à rede autorizada.☐
+ O login corporativo está ativo.☐
+ MFA/políticas foram definidos pelo TI.☐
+ O agente não envia dados para serviço não aprovado.☐
+ Os testes automatizados estão passando.☐
+ O piloto roda em paralelo com o processo oficial.☐
+Gate de produção
+Se um item crítico estiver pendente, o sistema deve permanecer em modo de demonstração ou 
+somente leitura.
+
+===== PAGINA 33 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 33 de 34
+32. Glossário
+Termo Significado no projeto
+BASE Aba consolidada da planilha de inadimplência.
+BI financeiro Relatório usado para verificar o que continua em aberto.
+Conciliação Comparação entre registros de duas fontes para encontrar 
+correspondências e divergências.
+Hash Assinatura digital usada para detectar mudanças no arquivo.
+Escrita em bloco Atualização de uma matriz inteira em poucas chamadas.
+Rollback Retorno a uma versão segura após falha.
+RBAC Controle de acesso baseado em perfis.
+OAuth 2.0 Protocolo de autorização usado no login corporativo.
+OpenID Connect Camada de identidade utilizada para saber quem é o usuário.
+CSRF Ataque em que outra página tenta executar uma ação usando a 
+sessão do usuário.
+Idempotência Garantia de que o mesmo lote não será aplicado duas vezes.
+Agente de IA Modelo que interpreta comandos e chama ferramentas 
+controladas.
+
+===== PAGINA 34 =====
+
+INADIMPLÊNCIA AI CONTROL - GUIA COMPLETO DO PROJETO
+Página 34 de 34
+33. Conclusão
+O Inadimplência AI Control será construído como uma camada profissional sobre a operação existente. Em 
+vez de abandonar a planilha, o projeto a transforma em uma base controlada por um backend Python. A 
+interface web reduz a complexidade visual, o motor de conciliação melhora a velocidade e a consistência, a 
+auditoria cria rastreabilidade e o agente de IA torna a consulta mais natural.
+O desenvolvimento deve continuar em etapas pequenas: primeiro rede e leitura segura, depois conciliação, 
+revisão, gravação controlada, auditoria, IA e somente por último o piloto corporativo. Essa ordem protege 
+os dados e evita que a ambição do projeto avance mais rápido do que a confiabilidade técnica.
+Próximo passo prático
+Implementar app/security/network.py, testar o bloqueio local e depois criar a primeira página 
+HTML que lê uma cópia da BASE em modo somente leitura.
+FIM DO GUIA
+Inadimplência AI Control - Excel como base, Python como motor, IA como copiloto.

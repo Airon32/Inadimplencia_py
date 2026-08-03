@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+pydantic-settings
+python-dotenv
+jinja2
+python-multipart
+itsdangerous
+pandas
+openpyxl
+filelock
+rapidfuzz
+pytest
+httpx2
