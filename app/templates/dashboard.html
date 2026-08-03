@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Visão geral | Dadabase{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div class="page-title"><span class="eyebrow">CARTEIRA EM TEMPO REAL</span><h1>Visão geral da inadimplência</h1><p>Acompanhe riscos, concentração e prioridades para orientar a cobrança.</p></div>
+    <div class="header-actions"><span class="last-update" id="last-update">Atualizando dados…</span><a href="/conciliacao" class="btn btn-primary"><span>⇄</span> Nova conciliação</a></div>
+</div>
+
+<section class="grid-kpi" id="dashboard-kpis" aria-label="Indicadores principais" aria-busy="true">
+    <article class="card-kpi featured"><div class="kpi-header"><span>SALDO TOTAL EM ABERTO</span><span class="kpi-trend neutral">Carteira</span></div><div class="kpi-value skeleton-text" id="kpi-saldo">R$ —</div><div class="kpi-subtext" id="kpi-titulos">Carregando títulos…</div></article>
+    <article class="card-kpi"><div class="kpi-header"><span>ALTO RISCO</span><span class="kpi-icon danger">!</span></div><div class="kpi-value danger-text skeleton-text" id="kpi-risco">R$ —</div><div class="kpi-subtext">Títulos vencidos há mais de 90 dias</div></article>
+    <article class="card-kpi"><div class="kpi-header"><span>TAXA DE CONCILIAÇÃO</span><span class="kpi-icon success">✓</span></div><div class="kpi-value skeleton-text" id="kpi-taxa">—%</div><div class="kpi-subtext">Correspondências fortes confirmadas</div></article>
+    <article class="card-kpi"><div class="kpi-header"><span>EXCEÇÕES</span><span class="kpi-icon warning">!</span></div><div class="kpi-value skeleton-text" id="kpi-divergencias">—</div><div class="kpi-subtext" id="kpi-sem-bi">Registros aguardando análise</div></article>
+</section>
+
+<section class="insight-banner" id="risk-insight" aria-live="polite"><span class="insight-icon">✦</span><div><strong>Resumo inteligente da carteira</strong><p>Estamos analisando os dados para destacar sua próxima prioridade.</p></div><a href="/agente" class="text-link">Explorar com a IA →</a></section>
+
+<div class="dashboard-grid">
+    <section class="panel panel-wide" id="operators-panel" aria-busy="true"><div class="panel-header"><div><span class="eyebrow">CONCENTRAÇÃO</span><h2>Saldo por operadora</h2></div><a href="/operadoras" class="text-link">Ver detalhes →</a></div><div class="table-scroll" tabindex="0" aria-label="Tabela de saldo por operadora; deslize horizontalmente para ver todas as colunas"><table id="table-operadoras"><caption class="sr-only">Distribuição do saldo em aberto entre as operadoras</caption><thead><tr><th scope="col">Operadora</th><th scope="col">Títulos</th><th scope="col">Saldo em aberto</th><th scope="col">Participação</th></tr></thead><tbody id="tbody-operadoras"><tr><td colspan="4"><div class="empty-state">Carregando distribuição da carteira…</div></td></tr></tbody></table></div></section>
+    <section class="panel" id="aging-panel" aria-busy="true"><div class="panel-header"><div><span class="eyebrow">VENCIMENTO</span><h2>Aging da carteira</h2></div></div><div id="aging-bars" class="aging-list"><div class="empty-state">Calculando faixas de atraso…</div></div><div class="panel-foot"><span><i class="legend-dot safe"></i>Até 60 dias</span><span><i class="legend-dot alert"></i>61–90 dias</span><span><i class="legend-dot critical"></i>Mais de 90 dias</span></div></section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const dashboardMoney = value => new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'}).format(Number(value || 0));
+const dashboardNumber = value => new Intl.NumberFormat('pt-BR').format(Number(value || 0));
+async function loadDashboard() {
+  const kpiRegion = document.getElementById('dashboard-kpis');
+  const operatorsPanel = document.getElementById('operators-panel');
+  const agingPanel = document.getElementById('aging-panel');
+  [kpiRegion, operatorsPanel, agingPanel].forEach(element => element?.setAttribute('aria-busy', 'true'));
+  try {
+    const response = await fetch('/api/dashboard', {headers:{'Accept':'application/json'}});
+    if (!response.ok) throw new Error('Não foi possível carregar os indicadores.');
+    const data = await response.json(), k = data.kpis, total = k.total_carteira || 1;
+    document.getElementById('kpi-saldo').textContent = dashboardMoney(k.total_carteira);
+    document.getElementById('kpi-titulos').textContent = `${dashboardNumber(k.titulos_total)} títulos ativos na carteira`;
+    document.getElementById('kpi-risco').textContent = dashboardMoney(k.alto_risco_acima_90d);
+    document.getElementById('kpi-taxa').textContent = `${Number(k.taxa_conciliacao || 0).toLocaleString('pt-BR')}%`;
+    document.getElementById('kpi-divergencias').textContent = dashboardNumber(k.divergencias_count);
+    document.getElementById('kpi-sem-bi').textContent = `${dashboardNumber(k.sem_bi_count)} registros sem correspondência no BI`;
+    document.querySelectorAll('.skeleton-text').forEach(el => el.classList.remove('skeleton-text'));
+    document.getElementById('last-update').textContent = `Atualizado às ${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`;
+
+    const riskPercent = (k.alto_risco_acima_90d / total * 100);
+    document.getElementById('risk-insight').querySelector('p').textContent = riskPercent > 0
+      ? `${riskPercent.toLocaleString('pt-BR',{maximumFractionDigits:1})}% do saldo está acima de 90 dias. Priorize os maiores valores antes da próxima conciliação.`
+      : 'Nenhum saldo acima de 90 dias foi identificado. A carteira está dentro da faixa monitorada.';
+
+    const operators = Object.entries(data.operadoras).sort((a,b) => b[1].saldo - a[1].saldo);
+    document.getElementById('tbody-operadoras').innerHTML = operators.length ? operators.map(([op, info]) => {
+      const pct = info.saldo / total * 100;
+      const safePct = Math.min(Math.max(pct, 0), 100);
+      return `<tr><td><span class="operator-avatar">${escapeHTML(op).slice(0,2)}</span><strong>${escapeHTML(op)}</strong></td><td>${dashboardNumber(info.qtd)}</td><td><strong>${dashboardMoney(info.saldo)}</strong></td><td><div class="share-cell"><div class="progress" role="progressbar" aria-label="Participação de ${escapeHTML(op)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${safePct.toFixed(1)}"><span style="width:${safePct}%"></span></div><small>${pct.toLocaleString('pt-BR',{maximumFractionDigits:1})}%</small></div></td></tr>`;
+    }).join('') : '<tr><td colspan="4"><div class="empty-state">Nenhuma operadora encontrada.</div></td></tr>';
+
+    const aging = Object.entries(data.aging);
+    document.getElementById('aging-bars').innerHTML = aging.map(([bucket, info]) => {
+      const pct = info.total / total * 100;
+      const tone = bucket.includes('>120') || bucket.includes('91-120') ? 'critical' : bucket.includes('61-90') ? 'alert' : 'safe';
+      const safePct = Math.min(Math.max(pct, 0), 100);
+      return `<div class="aging-item"><div class="aging-label"><span>${escapeHTML(bucket)}</span><strong>${dashboardMoney(info.total)}</strong></div><div class="progress ${tone}" role="progressbar" aria-label="${escapeHTML(bucket)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${safePct.toFixed(1)}"><span style="width:${safePct}%"></span></div><small>${dashboardNumber(info.count)} títulos • ${pct.toLocaleString('pt-BR',{maximumFractionDigits:1})}% da carteira</small></div>`;
+    }).join('');
+  } catch (error) {
+    document.querySelectorAll('.skeleton-text').forEach(el => el.classList.remove('skeleton-text'));
+    document.getElementById('last-update').textContent = 'Falha na atualização';
+    document.getElementById('tbody-operadoras').innerHTML = `<tr><td colspan="4"><div class="empty-state is-error">Não foi possível carregar a distribuição.<br><button class="btn btn-secondary" type="button" onclick="loadDashboard()">Tentar novamente</button></div></td></tr>`;
+    document.getElementById('aging-bars').innerHTML = `<div class="empty-state is-error">Não foi possível calcular as faixas.<br><button class="btn btn-secondary" type="button" onclick="loadDashboard()">Tentar novamente</button></div>`;
+    showToast(error.message || 'Erro ao carregar o painel.', 'error');
+  } finally {
+    [kpiRegion, operatorsPanel, agingPanel].forEach(element => element?.setAttribute('aria-busy', 'false'));
+  }
+}
+document.addEventListener('DOMContentLoaded', loadDashboard);
+</script>
+{% endblock %}

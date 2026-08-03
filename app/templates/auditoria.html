@@ -1,0 +1,365 @@
+{% extends "base.html" %}
+
+{% block title %}Auditoria e governança | Dadabase{% endblock %}
+
+{% block content %}
+<header class="page-header">
+    <div class="page-title">
+        <span class="eyebrow">GOVERNANÇA E RASTREABILIDADE</span>
+        <h1>Auditoria</h1>
+        <p>Acompanhe as ações críticas do sistema e confira a integridade de cada operação registrada.</p>
+    </div>
+    {% if user.role in ['INAD_AUDITOR', 'INAD_ADMIN'] %}
+    <div class="header-actions">
+        <button type="button" id="audit-refresh" class="btn btn-secondary">
+            <span id="audit-refresh-label">Atualizar registros</span>
+        </button>
+    </div>
+    {% endif %}
+</header>
+
+{% if user.role not in ['INAD_AUDITOR', 'INAD_ADMIN'] %}
+<section class="panel audit-access-panel" aria-labelledby="audit-access-title">
+    <div class="empty-state audit-state">
+        <span class="audit-state-icon" aria-hidden="true">🔒</span>
+        <h2 id="audit-access-title">Acesso reservado à auditoria</h2>
+        <p>O perfil <strong>{{ {'INAD_READ':'Leitura','INAD_ANALYST':'Analista','INAD_OPERATOR':'Operador','INAD_APPROVER':'Aprovador','INAD_AUDITOR':'Auditor','INAD_ADMIN':'Administrador'}.get(user.role, user.role.replace('INAD_', '')|title) }}</strong> não possui permissão para consultar registros de governança.</p>
+        <p>Para acessar esta área no ambiente de desenvolvimento, selecione o perfil Auditor ou Admin no menu superior.</p>
+        <a class="btn btn-secondary" href="/">Voltar ao painel</a>
+    </div>
+</section>
+{% else %}
+<section class="toolbar audit-toolbar" aria-label="Filtros da auditoria">
+    <label class="sr-only" for="audit-search">Pesquisar nos registros</label>
+    <input
+        type="search"
+        id="audit-search"
+        class="input-search"
+        autocomplete="off"
+        placeholder="Buscar por lote, NF, usuário ou arquivo"
+    >
+
+    <label class="sr-only" for="audit-event-filter">Filtrar por evento</label>
+    <select id="audit-event-filter" class="input-search" aria-label="Filtrar por evento">
+        <option value="">Todos os eventos</option>
+    </select>
+
+    <label class="sr-only" for="audit-result-filter">Filtrar por resultado</label>
+    <select id="audit-result-filter" class="input-search" aria-label="Filtrar por resultado">
+        <option value="">Todos os resultados</option>
+        <option value="SUCCESS">Sucesso</option>
+        <option value="FAILED">Falha</option>
+    </select>
+
+    <button type="button" id="audit-clear-filters" class="btn btn-secondary" hidden>Limpar filtros</button>
+    <strong id="audit-count" aria-live="polite">Carregando registros…</strong>
+</section>
+
+<section class="table-container audit-table" aria-labelledby="audit-history-title">
+    <div class="table-header">
+        <div>
+            <span class="eyebrow">REGISTROS MAIS RECENTES</span>
+            <h2 id="audit-history-title">Histórico de eventos</h2>
+        </div>
+        <span class="last-update" id="audit-updated">Aguardando atualização</span>
+    </div>
+
+    <div class="table-scroll">
+        <table id="table-audit">
+            <caption class="sr-only">Histórico de eventos auditáveis do Dadabase</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Data e hora</th>
+                    <th scope="col">Responsável</th>
+                    <th scope="col">Evento</th>
+                    <th scope="col">Referência</th>
+                    <th scope="col">Arquivo BI</th>
+                    <th scope="col">Integridade</th>
+                    <th scope="col">Resultado</th>
+                </tr>
+            </thead>
+            <tbody id="tbody-audit" aria-live="polite" aria-busy="true">
+                <tr class="audit-state-row">
+                    <td colspan="7">
+                        <div class="empty-state audit-state">
+                            <strong>Carregando registros de auditoria…</strong>
+                            <span>Isso deve levar apenas alguns segundos.</span>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if user.role in ['INAD_AUDITOR', 'INAD_ADMIN'] %}
+<script>
+(() => {
+    const tableBody = document.getElementById('tbody-audit');
+    const searchInput = document.getElementById('audit-search');
+    const eventFilter = document.getElementById('audit-event-filter');
+    const resultFilter = document.getElementById('audit-result-filter');
+    const clearFiltersButton = document.getElementById('audit-clear-filters');
+    const refreshButton = document.getElementById('audit-refresh');
+    const refreshLabel = document.getElementById('audit-refresh-label');
+    const countLabel = document.getElementById('audit-count');
+    const updatedLabel = document.getElementById('audit-updated');
+
+    const eventLabels = {
+        RECONCILIATION_SIMULATED: 'Simulação executada',
+        RECONCILIATION_APPLIED: 'Lote aplicado',
+        AGENT_ACTION_PREPARED: 'Ação da IA preparada'
+    };
+    const roleLabels = {
+        INAD_READ: 'Leitura',
+        INAD_ANALYST: 'Analista',
+        INAD_OPERATOR: 'Operador',
+        INAD_APPROVER: 'Aprovador',
+        INAD_AUDITOR: 'Auditor',
+        INAD_ADMIN: 'Administrador'
+    };
+    const resultLabels = {SUCCESS: 'Sucesso', FAILED: 'Falha'};
+    let auditLogs = [];
+
+    function eventLabel(value) {
+        const normalized = String(value || '').trim();
+        return eventLabels[normalized] || normalized.replaceAll('_', ' ').toLocaleLowerCase('pt-BR').replace(/^./, char => char.toLocaleUpperCase('pt-BR')) || 'Evento não informado';
+    }
+
+    function roleLabel(value) {
+        return roleLabels[String(value || '')] || String(value || '').replace('INAD_', '') || 'Perfil não informado';
+    }
+
+    function resultLabel(value) {
+        return resultLabels[String(value || '')] || String(value || '') || 'Não informado';
+    }
+
+    function formatTimestamp(value) {
+        if (!value) return 'Não informado';
+        const parsed = new Date(String(value).replace(' ', 'T'));
+        if (Number.isNaN(parsed.getTime())) return String(value);
+        return new Intl.DateTimeFormat('pt-BR', {
+            dateStyle: 'short',
+            timeStyle: 'medium'
+        }).format(parsed);
+    }
+
+    function shortHash(value) {
+        const hash = String(value || '');
+        if (!hash) return '—';
+        return hash.length > 14 ? `${hash.slice(0, 8)}…${hash.slice(-6)}` : hash;
+    }
+
+    function hashMarkup(value, label) {
+        const hash = String(value || '');
+        if (!hash) return `<span class="audit-hash-empty">${escapeHTML(label)}: —</span>`;
+        return `
+            <span class="audit-hash-line">
+                <span>${escapeHTML(label)}</span>
+                <code class="audit-hash" title="${escapeHTML(hash)}">${escapeHTML(shortHash(hash))}</code>
+                <button
+                    type="button"
+                    class="icon-button audit-copy"
+                    data-hash="${escapeHTML(hash)}"
+                    aria-label="Copiar hash ${escapeHTML(label.toLocaleLowerCase('pt-BR'))}"
+                    title="Copiar hash completo"
+                >Copiar</button>
+            </span>`;
+    }
+
+    function stateRow(title, message, actionLabel = '', actionId = '') {
+        const action = actionLabel && actionId
+            ? `<button type="button" class="btn btn-secondary" id="${escapeHTML(actionId)}">${escapeHTML(actionLabel)}</button>`
+            : '';
+        return `
+            <tr class="audit-state-row">
+                <td colspan="7">
+                    <div class="empty-state audit-state">
+                        <strong>${escapeHTML(title)}</strong>
+                        <span>${escapeHTML(message)}</span>
+                        ${action}
+                    </div>
+                </td>
+            </tr>`;
+    }
+
+    function hasActiveFilters() {
+        return Boolean(searchInput.value.trim() || eventFilter.value || resultFilter.value);
+    }
+
+    function renderLogs() {
+        const term = searchInput.value.trim().toLocaleLowerCase('pt-BR');
+        const selectedEvent = eventFilter.value;
+        const selectedResult = resultFilter.value;
+
+        const visibleLogs = auditLogs.filter(log => {
+            const searchable = [
+                log.timestamp, log.user, log.role, log.event, log.lote, log.nf,
+                log.arquivo_bi, log.resultado, log.detalhes, log.hash_anterior, log.hash_posterior
+            ].map(value => String(value || '')).join(' ').toLocaleLowerCase('pt-BR');
+            return (!term || searchable.includes(term))
+                && (!selectedEvent || log.event === selectedEvent)
+                && (!selectedResult || log.resultado === selectedResult);
+        });
+
+        clearFiltersButton.hidden = !hasActiveFilters();
+        countLabel.textContent = hasActiveFilters()
+            ? `${visibleLogs.length} de ${auditLogs.length} registro(s)`
+            : `${auditLogs.length} registro(s)`;
+
+        if (!auditLogs.length) {
+            tableBody.innerHTML = stateRow(
+                'Nenhum evento registrado',
+                'As próximas simulações, aprovações e ações críticas aparecerão aqui.',
+                'Tentar novamente',
+                'audit-empty-retry'
+            );
+            document.getElementById('audit-empty-retry')?.addEventListener('click', loadAuditLogs);
+            return;
+        }
+
+        if (!visibleLogs.length) {
+            tableBody.innerHTML = stateRow(
+                'Nenhum resultado encontrado',
+                'Ajuste a busca ou remova os filtros para visualizar outros registros.',
+                'Limpar filtros',
+                'audit-no-results-clear'
+            );
+            document.getElementById('audit-no-results-clear')?.addEventListener('click', clearFilters);
+            return;
+        }
+
+        tableBody.innerHTML = visibleLogs.map(log => {
+            const eventName = eventLabel(log.event);
+            const result = resultLabel(log.resultado);
+            const badgeClass = log.resultado === 'FAILED' ? 'badge-divergente' : 'badge-em-aberto';
+            const reference = [
+                log.lote ? `<strong>Lote ${escapeHTML(log.lote)}</strong>` : '',
+                log.nf ? `<small>NF ${escapeHTML(log.nf)}</small>` : ''
+            ].filter(Boolean).join('');
+
+            return `
+                <tr>
+                    <td><time datetime="${escapeHTML(log.timestamp || '')}">${escapeHTML(formatTimestamp(log.timestamp))}</time></td>
+                    <td>
+                        <strong>${escapeHTML(log.user || 'Não informado')}</strong>
+                        <small>${escapeHTML(roleLabel(log.role))}</small>
+                    </td>
+                    <td>
+                        <strong>${escapeHTML(eventName)}</strong>
+                        ${log.detalhes ? `<small title="${escapeHTML(log.detalhes)}">${escapeHTML(log.detalhes)}</small>` : ''}
+                    </td>
+                    <td class="audit-reference">${reference || '—'}</td>
+                    <td>${escapeHTML(log.arquivo_bi || '—')}</td>
+                    <td class="audit-integrity">
+                        ${hashMarkup(log.hash_anterior, 'Antes')}
+                        ${hashMarkup(log.hash_posterior, 'Depois')}
+                    </td>
+                    <td><span class="badge ${badgeClass}">${escapeHTML(result)}</span></td>
+                </tr>`;
+        }).join('');
+    }
+
+    function populateEventFilter() {
+        const selectedValue = eventFilter.value;
+        while (eventFilter.options.length > 1) eventFilter.remove(1);
+        [...new Set(auditLogs.map(log => String(log.event || '')).filter(Boolean))]
+            .sort((a, b) => eventLabel(a).localeCompare(eventLabel(b), 'pt-BR'))
+            .forEach(value => {
+                const option = document.createElement('option');
+                option.value = value;
+                option.textContent = eventLabel(value);
+                eventFilter.appendChild(option);
+            });
+        eventFilter.value = [...eventFilter.options].some(option => option.value === selectedValue) ? selectedValue : '';
+    }
+
+    function setLoading(isLoading) {
+        tableBody.setAttribute('aria-busy', String(isLoading));
+        refreshButton.disabled = isLoading;
+        refreshButton.setAttribute('aria-busy', String(isLoading));
+        refreshLabel.textContent = isLoading ? 'Atualizando…' : 'Atualizar registros';
+    }
+
+    function clearFilters() {
+        searchInput.value = '';
+        eventFilter.value = '';
+        resultFilter.value = '';
+        renderLogs();
+        searchInput.focus();
+    }
+
+    async function loadAuditLogs() {
+        setLoading(true);
+        countLabel.textContent = 'Carregando registros…';
+        if (!auditLogs.length) {
+            tableBody.innerHTML = stateRow('Carregando registros de auditoria…', 'Isso deve levar apenas alguns segundos.');
+        }
+
+        try {
+            const response = await fetch('/api/audit?limit=100', {
+                credentials: 'same-origin',
+                headers: {'Accept': 'application/json'},
+                cache: 'no-store'
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(data.detail || 'Não foi possível carregar os registros de auditoria.');
+            }
+            auditLogs = Array.isArray(data.logs) ? data.logs : [];
+            populateEventFilter();
+            renderLogs();
+            updatedLabel.textContent = `Atualizado às ${new Intl.DateTimeFormat('pt-BR', {timeStyle: 'short'}).format(new Date())}`;
+        } catch (error) {
+            auditLogs = [];
+            countLabel.textContent = 'Falha ao carregar';
+            updatedLabel.textContent = 'Atualização indisponível';
+            tableBody.innerHTML = stateRow(
+                'Não foi possível carregar a auditoria',
+                error.message || 'Verifique sua conexão e tente novamente.',
+                'Tentar novamente',
+                'audit-error-retry'
+            );
+            document.getElementById('audit-error-retry')?.addEventListener('click', loadAuditLogs);
+            showToast(error.message || 'Erro ao carregar a auditoria.', 'error');
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    async function copyHash(button) {
+        const hash = button.dataset.hash || '';
+        if (!hash) return;
+        try {
+            await navigator.clipboard.writeText(hash);
+            const originalLabel = button.textContent;
+            button.textContent = 'Copiado';
+            button.disabled = true;
+            showToast('Hash copiado.', 'success');
+            window.setTimeout(() => {
+                button.textContent = originalLabel;
+                button.disabled = false;
+            }, 1400);
+        } catch (_error) {
+            showToast('Não foi possível copiar o hash.', 'error');
+        }
+    }
+
+    searchInput.addEventListener('input', renderLogs);
+    eventFilter.addEventListener('change', renderLogs);
+    resultFilter.addEventListener('change', renderLogs);
+    clearFiltersButton.addEventListener('click', clearFilters);
+    refreshButton.addEventListener('click', loadAuditLogs);
+    tableBody.addEventListener('click', event => {
+        const copyButton = event.target.closest('.audit-copy');
+        if (copyButton) copyHash(copyButton);
+    });
+
+    loadAuditLogs();
+})();
+</script>
+{% endif %}
+{% endblock %}

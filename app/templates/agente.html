@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Copiloto IA | Dadabase{% endblock %}
+{% block content %}
+<div class="page-header"><div class="page-title"><span class="eyebrow">ANÁLISE CONTROLADA</span><h1>Copiloto de cobrança</h1><p>Consulta a carteira com ferramentas internas; não altera dados sem aprovação humana.</p></div><div class="header-actions"><span class="badge badge-em-aberto">BASE CONECTADA</span><button class="btn btn-secondary" id="clear-chat" type="button">Limpar conversa</button></div></div>
+<div class="prompt-chips" aria-label="Perguntas sugeridas">
+  <button class="btn btn-secondary" type="button" data-prompt="Qual o saldo acima de 90 dias?">Aging crítico</button>
+  <button class="btn btn-secondary" type="button" data-prompt="Gere um resumo executivo da carteira">Resumo executivo</button>
+  <button class="btn btn-secondary" type="button" data-prompt="Quais são as principais divergências?">Divergências</button>
+  <button class="btn btn-secondary" type="button" data-prompt="Quanto o cliente ACME possui em aberto?">Consultar cliente</button>
+</div>
+<section class="chat-container" id="chat-container" aria-label="Conversa com o copiloto" aria-busy="false">
+  <div class="chat-messages" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions"><article class="message message-agent"><span class="message-author">Copiloto Scan</span><p>Posso analisar aging, clientes, notas fiscais, divergências e gerar um resumo executivo. Minhas respostas vêm apenas dos dados locais autorizados.</p></article></div>
+  <p class="sr-only" id="chat-status" aria-live="polite"></p>
+  <form class="chat-input-area" id="chat-form"><label class="sr-only" for="chat-input">Pergunta</label><input type="text" id="chat-input" class="chat-input" maxlength="1000" autocomplete="off" placeholder="Ex.: Quanto a TIM possui acima de 90 dias?"><button class="btn btn-secondary" id="chat-cancel" type="button" hidden>Cancelar</button><button class="btn btn-primary" id="chat-submit" type="submit">Enviar</button></form>
+</section>
+{% endblock %}
+{% block scripts %}<script>
+const chatForm=document.getElementById('chat-form'),chatInput=document.getElementById('chat-input'),chatMessages=document.getElementById('chat-messages'),chatSubmit=document.getElementById('chat-submit'),chatCancel=document.getElementById('chat-cancel'),chatContainer=document.getElementById('chat-container'),promptButtons=[...document.querySelectorAll('[data-prompt]')];
+let chatBusy=false,chatController=null;
+function chatTime(){return new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+function addMessage(text,type){const article=document.createElement('article');article.className=`message message-${type}`;const author=document.createElement('span');author.className='message-author';author.textContent=type==='user'?'Você':'Copiloto Scan';const body=document.createElement('p');body.textContent=String(text||'');const time=document.createElement('time');time.className='message-time';time.dateTime=new Date().toISOString();time.textContent=chatTime();article.append(author,body,time);chatMessages.appendChild(article);chatMessages.scrollTop=chatMessages.scrollHeight;return {article,body}}
+function setChatBusy(busy){chatBusy=busy;chatContainer.setAttribute('aria-busy',String(busy));chatSubmit.disabled=busy;chatInput.disabled=busy;promptButtons.forEach(button=>button.disabled=busy);chatCancel.hidden=!busy;document.getElementById('chat-status').textContent=busy?'Analisando a carteira.':'Análise concluída.'}
+async function sendPrompt(text){const prompt=String(text||'').trim();if(!prompt||chatBusy)return;addMessage(prompt,'user');chatInput.value='';setChatBusy(true);chatController=new AbortController();const pending=addMessage('Analisando a carteira…','agent');
+try{const response=await fetch('/api/agent/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt}),signal:chatController.signal});const data=await response.json();if(!response.ok)throw new Error(data.detail||'O copiloto não conseguiu responder.');pending.body.textContent=data.text||'A análise foi concluída, mas não retornou conteúdo.';}
+catch(error){if(error.name==='AbortError'){pending.body.textContent='Análise cancelada.';}else{pending.body.textContent=`Não foi possível concluir: ${error.message}`;pending.article.classList.add('message-error');const retry=document.createElement('button');retry.type='button';retry.className='message-retry';retry.textContent='Tentar novamente';retry.addEventListener('click',()=>sendPrompt(prompt));pending.article.appendChild(retry);}}finally{chatController=null;setChatBusy(false);chatInput.focus();}}
+function resetConversation(){if(chatBusy)chatController?.abort();chatMessages.innerHTML='';addMessage('Posso analisar aging, clientes, notas fiscais, divergências e gerar um resumo executivo. Minhas respostas vêm apenas dos dados locais autorizados.','agent');chatInput.focus();}
+chatForm.addEventListener('submit',event=>{event.preventDefault();sendPrompt(chatInput.value)});promptButtons.forEach(button=>button.addEventListener('click',()=>sendPrompt(button.dataset.prompt)));chatCancel.addEventListener('click',()=>chatController?.abort());document.getElementById('clear-chat').addEventListener('click',resetConversation);
+</script>{% endblock %}

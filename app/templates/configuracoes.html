@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+
+{% block title %}Parâmetros e diagnóstico | Dadabase{% endblock %}
+
+{% block content %}
+<header class="page-header">
+    <div class="page-title">
+        <span class="eyebrow">CONTROLE E TRANSPARÊNCIA</span>
+        <h1>Parâmetros e diagnóstico</h1>
+        <p>Consulte as regras vigentes do motor de conciliação e o estado operacional do ambiente.</p>
+    </div>
+    <div class="header-actions">
+        <a class="btn btn-primary" href="/conciliacao">Abrir conciliação</a>
+        {% if user.role in ['INAD_AUDITOR', 'INAD_ADMIN'] %}
+        <a class="btn btn-secondary" href="/auditoria">Ver auditoria</a>
+        {% endif %}
+    </div>
+</header>
+
+<section class="settings-summary" aria-label="Resumo do ambiente">
+    <article class="settings-status-card">
+        <span class="settings-status-icon success" aria-hidden="true">✓</span>
+        <div>
+            <span class="eyebrow">APLICAÇÃO</span>
+            <strong>Operacional</strong>
+            <small>{{ app_name }}</small>
+        </div>
+    </article>
+    <article class="settings-status-card">
+        <span class="settings-status-icon" aria-hidden="true">◇</span>
+        <div>
+            <span class="eyebrow">AMBIENTE</span>
+            <strong>{{ 'Desenvolvimento' if environment|lower == 'development' else environment|title }}</strong>
+            <small>Contexto de execução atual</small>
+        </div>
+    </article>
+    <article class="settings-status-card">
+        <span class="settings-status-icon" aria-hidden="true">◎</span>
+        <div>
+            <span class="eyebrow">PERFIL ATUAL</span>
+            <strong>{{ {'INAD_READ':'Leitura','INAD_ANALYST':'Analista','INAD_OPERATOR':'Operador','INAD_APPROVER':'Aprovador','INAD_AUDITOR':'Auditor','INAD_ADMIN':'Administrador'}.get(user.role, user.role.replace('INAD_', '')|title) }}</strong>
+            <small>Permissões aplicadas por RBAC</small>
+        </div>
+    </article>
+</section>
+
+<div class="config-grid settings-sections">
+    <section class="config-card settings-section" aria-labelledby="matching-weights-title">
+        <header class="settings-section-header">
+            <div>
+                <span class="eyebrow">MOTOR DETERMINÍSTICO</span>
+                <h2 id="matching-weights-title">Critérios de correspondência</h2>
+                <p>Cada evidência coincidente soma pontos à confiança da conciliação.</p>
+            </div>
+            <span class="badge badge-em-aberto">Total de 100 pontos</span>
+        </header>
+
+        <dl class="settings-list">
+            <div class="settings-row">
+                <dt><strong>Nota fiscal</strong><small>Mesmo número de NF</small></dt>
+                <dd><strong>+40</strong><span>pontos</span></dd>
+            </div>
+            <div class="settings-row">
+                <dt><strong>Pedido</strong><small>Mesmo número de pedido</small></dt>
+                <dd><strong>+25</strong><span>pontos</span></dd>
+            </div>
+            <div class="settings-row">
+                <dt><strong>Valor</strong><small>Diferença máxima de R$ 0,05</small></dt>
+                <dd><strong>+15</strong><span>pontos</span></dd>
+            </div>
+            <div class="settings-row">
+                <dt><strong>Cliente</strong><small>Similaridade de nome a partir de 85%</small></dt>
+                <dd><strong>+10</strong><span>pontos</span></dd>
+            </div>
+            <div class="settings-row">
+                <dt><strong>Parcela</strong><small>Mesmo identificador de parcela</small></dt>
+                <dd><strong>+5</strong><span>pontos</span></dd>
+            </div>
+            <div class="settings-row">
+                <dt><strong>Operadora</strong><small>Nome normalizado coincidente</small></dt>
+                <dd><strong>+5</strong><span>pontos</span></dd>
+            </div>
+        </dl>
+    </section>
+
+    <section class="config-card settings-section" aria-labelledby="decision-rules-title">
+        <header class="settings-section-header">
+            <div>
+                <span class="eyebrow">REGRAS DE DECISÃO</span>
+                <h2 id="decision-rules-title">Faixas de confiança</h2>
+                <p>A pontuação orienta o status sugerido; a gravação continua sujeita à aprovação.</p>
+            </div>
+        </header>
+
+        <div class="decision-scale" aria-label="Faixas de confiança da conciliação">
+            <article class="decision-tier decision-tier-strong">
+                <span class="badge badge-em-aberto">85–100 pontos</span>
+                <div>
+                    <strong>Correspondência forte</strong>
+                    <p>NF, pedido e valores compatíveis geram alta confiança.</p>
+                </div>
+            </article>
+            <article class="decision-tier decision-tier-probable">
+                <span class="badge badge-sem-bi">65–84 pontos</span>
+                <div>
+                    <strong>Correspondência provável</strong>
+                    <p>Há evidências suficientes, mas divergências de valor exigem atenção.</p>
+                </div>
+            </article>
+            <article class="decision-tier decision-tier-review">
+                <span class="badge badge-revisar">1–64 pontos</span>
+                <div>
+                    <strong>Revisão necessária</strong>
+                    <p>A confiança é baixa e o item deve ser conferido antes de qualquer decisão.</p>
+                </div>
+            </article>
+            <article class="decision-tier decision-tier-missing">
+                <span class="badge badge-divergente">0 pontos</span>
+                <div>
+                    <strong>Sem correspondência no BI</strong>
+                    <p>Nenhum registro compatível foi localizado no relatório analisado.</p>
+                </div>
+            </article>
+        </div>
+
+        <aside class="settings-note" aria-label="Salvaguarda de aprovação">
+            <strong>Salvaguarda ativa</strong>
+            <p>O motor apenas sugere resultados. A alteração da base oficial exige perfil autorizado e confirmação explícita.</p>
+        </aside>
+    </section>
+
+    <section class="config-card settings-section" aria-labelledby="security-diagnostics-title">
+        <header class="settings-section-header">
+            <div>
+                <span class="eyebrow">SEGURANÇA</span>
+                <h2 id="security-diagnostics-title">Controles e diagnóstico</h2>
+                <p>Proteções aplicadas ao acesso, às alterações e à rastreabilidade.</p>
+            </div>
+            <span class="badge badge-em-aberto">Controles ativos</span>
+        </header>
+
+        <dl class="settings-list settings-list-compact">
+            <div class="settings-row">
+                <dt><strong>Controle de acesso</strong><small>Permissões por função</small></dt>
+                <dd><span class="settings-health"><span class="status-dot" aria-hidden="true"></span>RBAC ativo</span></dd>
+            </div>
+            <div class="settings-row">
+                <dt><strong>Trilha de auditoria</strong><small>Eventos críticos e hashes SHA-256</small></dt>
+                <dd><span class="settings-health"><span class="status-dot" aria-hidden="true"></span>Ativa</span></dd>
+            </div>
+            <div class="settings-row">
+                <dt><strong>Proteção de origem</strong><small>Operações limitadas à rede autorizada</small></dt>
+                <dd><span class="settings-health"><span class="status-dot" aria-hidden="true"></span>Ativa</span></dd>
+            </div>
+            <div class="settings-row">
+                <dt><strong>Limite de importação</strong><small>Planilhas XLSX ou XLSM</small></dt>
+                <dd><strong>20 MB</strong></dd>
+            </div>
+        </dl>
+    </section>
+
+    <section class="config-card settings-section" aria-labelledby="infrastructure-title">
+        <header class="settings-section-header">
+            <div>
+                <span class="eyebrow">INFRAESTRUTURA</span>
+                <h2 id="infrastructure-title">Armazenamento e continuidade</h2>
+                <p>Referências técnicas usadas para operação, evidências e recuperação.</p>
+            </div>
+            {% if user.role == 'INAD_ADMIN' %}
+            <span class="badge badge-revisar">Visão administrativa</span>
+            {% else %}
+            <span class="badge badge-sem-bi">Acesso protegido</span>
+            {% endif %}
+        </header>
+
+        {% if user.role == 'INAD_ADMIN' %}
+        <dl class="settings-list settings-list-compact">
+            <div class="settings-row">
+                <dt><strong>Base oficial</strong><small>Arquivo mestre de inadimplência</small></dt>
+                <dd><code>data/BASE_INADIMPLENCIA.xlsm</code></dd>
+            </div>
+            <div class="settings-row">
+                <dt><strong>Relatório BI padrão</strong><small>Origem de comparação</small></dt>
+                <dd><code>data/RELATORIO_BI.xlsx</code></dd>
+            </div>
+            <div class="settings-row">
+                <dt><strong>Cópias de segurança</strong><small>Recuperação antes de gravações</small></dt>
+                <dd><code>backups/</code></dd>
+            </div>
+            <div class="settings-row">
+                <dt><strong>Registro de auditoria</strong><small>Histórico de eventos</small></dt>
+                <dd><code>logs/audit.db</code></dd>
+            </div>
+        </dl>
+        {% else %}
+        <div class="settings-protected-state">
+            <span class="settings-protected-icon" aria-hidden="true">🔒</span>
+            <div>
+                <strong>Detalhes técnicos protegidos</strong>
+                <p>Localizações internas de arquivos e bancos são exibidas apenas ao perfil Administrador.</p>
+            </div>
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

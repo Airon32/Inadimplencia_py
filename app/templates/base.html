@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#142b4a">
+    <title>{% block title %}{{ app_name }}{% endblock %}</title>
+    <script>
+      (() => {
+        let saved = null;
+        try { saved = localStorage.getItem('scan-theme'); } catch (_) {}
+        if (!saved) {
+          const match = document.cookie.match(/(?:^|;\s*)scan_theme=(light|dark)(?:;|$)/);
+          saved = match ? match[1] : null;
+        }
+        const theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css?v={{ asset_version }}">
+</head>
+<body>
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+    <div class="app-shell">
+        <aside class="sidebar" id="sidebar" aria-label="Navegação principal">
+            <div class="sidebar-head">
+            <a href="/" class="brand" aria-label="Dadabase - início">
+                <span class="brand-mark">D</span>
+                <span class="brand-copy"><strong>Dadabase</strong><small>Gestão de inadimplência</small></span>
+            </a>
+            <button class="sidebar-close" id="sidebar-close" type="button" aria-label="Fechar menu">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+            </button>
+            </div>
+
+            <nav class="nav-menu">
+                <p class="nav-label">MONITORAMENTO</p>
+                <a href="/" class="nav-link {% if active_page == 'dashboard' %}active{% endif %}" {% if active_page == 'dashboard' %}aria-current="page"{% endif %}><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg></span><span>Visão geral</span></a>
+                <a href="/operadoras" class="nav-link {% if active_page == 'operadoras' %}active{% endif %}" {% if active_page == 'operadoras' %}aria-current="page"{% endif %}><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8l8-5 8 5v12"></path><path d="M8 20v-7h8v7M2 20h20"></path></svg></span><span>Operadoras</span></a>
+                <a href="/pagamentos" class="nav-link {% if active_page == 'pagamentos' %}active{% endif %}" {% if active_page == 'pagamentos' %}aria-current="page"{% endif %}><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 10h18M7 15h4"></path></svg></span><span>Pagamentos</span></a>
+                <p class="nav-label">OPERAÇÃO</p>
+                <a href="/conciliacao" class="nav-link {% if active_page == 'conciliacao' %}active{% endif %}" {% if active_page == 'conciliacao' %}aria-current="page"{% endif %}><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h14M15 4l3 3-3 3M20 17H6M9 14l-3 3 3 3"></path></svg></span><span>Conciliação</span></a>
+                <a href="/agente" class="nav-link {% if active_page == 'agente' %}active{% endif %}" {% if active_page == 'agente' %}aria-current="page"{% endif %}><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.7 4.3L18 9l-4.3 1.7L12 15l-1.7-4.3L6 9l4.3-1.7L12 3Z"></path><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"></path></svg></span><span>Copiloto IA</span><span class="nav-chip">IA</span></a>
+                <p class="nav-label">GOVERNANÇA</p>
+                <a href="/auditoria" class="nav-link {% if active_page == 'auditoria' %}active{% endif %}" {% if active_page == 'auditoria' %}aria-current="page"{% endif %}><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.7 2.9 8.3 7 10 4.1-1.7 7-5.3 7-10V6l-7-3Z"></path><path d="m9 12 2 2 4-4"></path></svg></span><span>Auditoria</span></a>
+                <a href="/configuracoes" class="nav-link {% if active_page == 'configuracoes' %}active{% endif %}" {% if active_page == 'configuracoes' %}aria-current="page"{% endif %}><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"></path></svg></span><span>Configurações</span></a>
+            </nav>
+
+            <div class="sidebar-status">
+                <span class="status-dot"></span>
+                <div><strong>Ambiente protegido</strong><small>Base conectada e monitorada</small></div>
+            </div>
+        </aside>
+
+        <section class="workspace">
+            <header class="topbar">
+                <button class="icon-button menu-toggle" id="menu-toggle" type="button" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
+                <div class="topbar-context"><span class="eyebrow">FINANCEIRO • GESTÃO</span><strong>Dadabase</strong></div>
+                <div class="topbar-actions">
+                    <span class="sync-status"><span class="status-dot"></span> Dados atualizados</span>
+                    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Ativar modo escuro" aria-pressed="false" title="Alternar entre modo claro e escuro">
+                        <span class="theme-icon theme-icon-light" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="3.5"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"></path></svg>
+                        </span>
+                        <span class="theme-icon theme-icon-dark" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" focusable="false"><path d="M20.4 15.5A8.5 8.5 0 0 1 8.5 3.6 8.5 8.5 0 1 0 20.4 15.5Z"></path></svg>
+                        </span>
+                    </button>
+                    {% set role_labels = {'INAD_READ':'Leitura', 'INAD_ANALYST':'Analista', 'INAD_OPERATOR':'Operador', 'INAD_APPROVER':'Aprovador', 'INAD_AUDITOR':'Auditor', 'INAD_ADMIN':'Administrador'} %}
+                    <div class="user-menu" aria-label="Conta e perfil de acesso">
+                        <span class="avatar">{{ user.name[:1] }}</span>
+                        <div class="user-copy"><strong>{{ user.name }}</strong><small>Perfil: {{ role_labels.get(user.role, user.role.replace('INAD_', '')|title) }}</small></div>
+                        <label class="sr-only" for="role-select">Perfil de acesso</label>
+                        <select id="role-select" class="role-select" onchange="switchRole(this.value)" title="Alterar perfil de demonstração" aria-label="Perfil atual">
+                            {% for r in available_roles %}<option value="{{ r }}" {% if user.role == r %}selected{% endif %}>{{ role_labels.get(r, r.replace('INAD_', '')|title) }}</option>{% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </header>
+
+            <main id="conteudo" tabindex="-1">{% block content %}{% endblock %}</main>
+        </section>
+    </div>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+    <script src="/static/js/main.js?v={{ asset_version }}"></script>
+    <script>
+      (() => {
+        const button = document.getElementById('theme-toggle');
+        if (!button) return;
+        const update = () => {
+          const dark = document.documentElement.dataset.theme === 'dark';
+          button.setAttribute('aria-pressed', String(dark));
+          button.setAttribute('aria-label', dark ? 'Ativar modo claro' : 'Ativar modo escuro');
+          button.title = dark ? 'Mudar para modo claro' : 'Mudar para modo escuro';
+          const meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.content = dark ? '#08111f' : '#142b4a';
+        };
+        button.addEventListener('click', () => {
+          const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+          document.documentElement.dataset.theme = next;
+          document.documentElement.style.colorScheme = next;
+          try { localStorage.setItem('scan-theme', next); } catch (_) {}
+          document.cookie = `scan_theme=${next}; Path=/; Max-Age=31536000; SameSite=Lax`;
+          update();
+        });
+        update();
+      })();
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

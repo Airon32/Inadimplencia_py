@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Fila de cobrança | Dadabase{% endblock %}
+{% block content %}
+<div class="page-header"><div class="page-title"><span class="eyebrow">WORKLIST INTELIGENTE</span><h1>Fila priorizada de cobrança</h1><p>Risco, valor e tempo de atraso combinados para orientar a próxima ação.</p></div><span class="last-update" id="portfolio-version">Atualizando…</span></div>
+<div class="toolbar portfolio-toolbar" role="search" aria-label="Filtros da fila de cobrança">
+  <div class="field-control field-grow"><label for="search-pgto">Buscar na carteira</label><input type="search" id="search-pgto" class="input-search" placeholder="NF, cliente, CNPJ ou operadora" autocomplete="off"></div>
+  <div class="field-control"><label for="priority-filter">Prioridade</label><select id="priority-filter" class="input-search"><option value="">Todas</option><option>CRÍTICA</option><option>ALTA</option><option>MÉDIA</option><option>BAIXA</option></select></div>
+  <button class="btn btn-secondary btn-clear-filters" id="clear-filters" type="button">Limpar filtros</button>
+  <strong id="visible-count" aria-live="polite">0 títulos</strong>
+</div>
+<div class="filter-summary" id="filter-summary" hidden></div>
+<div class="table-container" id="portfolio-table" aria-busy="true"><div class="table-scroll" tabindex="0" aria-label="Fila priorizada; deslize horizontalmente para ver todas as colunas"><table id="table-pgto" class="responsive-cards"><caption class="sr-only">Títulos em aberto ordenados por prioridade de cobrança</caption><thead><tr><th scope="col">Prioridade</th><th scope="col">Cliente / Operadora</th><th scope="col">NF</th><th scope="col">Saldo</th><th scope="col">Aging</th><th scope="col">Status</th><th scope="col">Próxima ação</th></tr></thead><tbody id="tbody-pgto"><tr><td colspan="7"><div class="empty-state">Carregando carteira…</div></td></tr></tbody></table></div></div>
+{% endblock %}
+{% block scripts %}<script>
+let portfolio=[];
+const portfolioMoney=v=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v||0);
+const tbody=document.getElementById('tbody-pgto'), searchInput=document.getElementById('search-pgto'), priorityInput=document.getElementById('priority-filter'), tableRegion=document.getElementById('portfolio-table');
+const prioritySlug=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function renderPortfolio(){
+  const term=searchInput.value.trim().toLocaleLowerCase('pt-BR'),priority=priorityInput.value;
+  const searchable=item=>[item.nf,item.cliente,item.cnpj,item.operadora,item.parcela,item.status,item.proxima_acao].filter(Boolean).join(' ').toLocaleLowerCase('pt-BR');
+  const items=portfolio.filter(item=>(!priority||item.prioridade===priority)&&(!term||searchable(item).includes(term)));
+  document.getElementById('visible-count').textContent=`${items.length} ${items.length===1?'título':'títulos'}`;
+  const summary=document.getElementById('filter-summary');
+  if(term||priority){summary.hidden=false;summary.textContent=`Filtros ativos${term?` • busca: “${searchInput.value.trim()}”`:''}${priority?` • prioridade: ${priority}`:''}`;}else{summary.hidden=true;summary.textContent='';}
+  tbody.innerHTML=items.length?items.map(item=>`<tr><td data-label="Prioridade"><span class="priority priority-${prioritySlug(item.prioridade)}">${escapeHTML(item.prioridade)}</span><small class="risk-score">Risco ${Number(item.score_risco||0)}/100</small></td><td data-label="Cliente / Operadora"><strong>${escapeHTML(item.cliente||'-')}</strong><small>${escapeHTML(item.operadora||'-')}</small></td><td data-label="NF / Parcela"><strong>${escapeHTML(item.nf||'-')}</strong><small>${escapeHTML(item.parcela||'-')}</small></td><td data-label="Saldo"><strong>${portfolioMoney(item.saldo_aberto)}</strong></td><td data-label="Aging">${escapeHTML(item.aging||'-')}</td><td data-label="Status"><span class="badge badge-em-aberto">${escapeHTML(item.status||'EM ABERTO')}</span></td><td data-label="Próxima ação"><strong>${escapeHTML(item.proxima_acao||'Revisar título')}</strong><small>${escapeHTML(item.vencimento||'')}</small></td></tr>`).join(''):'<tr class="empty-row"><td colspan="7"><div class="empty-state">Nenhum título corresponde aos filtros.<br><button class="btn btn-secondary" type="button" onclick="clearPortfolioFilters()">Limpar filtros</button></div></td></tr>';
+}
+function clearPortfolioFilters(){searchInput.value='';priorityInput.value='';history.replaceState(null,'',location.pathname);renderPortfolio();searchInput.focus();}
+async function loadPortfolio(){tableRegion.setAttribute('aria-busy','true');try{const response=await fetch('/api/portfolio');const data=await response.json();if(!response.ok)throw new Error(data.detail||'Falha ao carregar carteira');portfolio=data.items||[];document.getElementById('portfolio-version').textContent=`Base ${data.file_version} • ${data.total} títulos`;const params=new URLSearchParams(location.search);searchInput.value=params.get('operadora')||params.get('busca')||'';priorityInput.value=params.get('prioridade')||'';renderPortfolio()}catch(e){tbody.innerHTML=`<tr><td colspan="7"><div class="empty-state is-error">${escapeHTML(e.message)}<br><button class="btn btn-secondary" type="button" onclick="loadPortfolio()">Tentar novamente</button></div></td></tr>`;showToast(e.message,'error')}finally{tableRegion.setAttribute('aria-busy','false')}}
+searchInput.addEventListener('input',renderPortfolio);priorityInput.addEventListener('change',renderPortfolio);document.getElementById('clear-filters').addEventListener('click',clearPortfolioFilters);loadPortfolio();
+</script>{% endblock %}

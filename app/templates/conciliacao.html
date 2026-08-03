@@ -1,0 +1,599 @@
+{% extends "base.html" %}
+
+{% set can_simulate = user.role in ["INAD_ANALYST", "INAD_OPERATOR", "INAD_APPROVER", "INAD_ADMIN"] %}
+{% set can_apply = user.role in ["INAD_APPROVER", "INAD_ADMIN"] %}
+
+{% block title %}Conciliação financeira | Dadabase{% endblock %}
+
+{% block content %}
+<div class="page-header reconciliation-page-header">
+    <div class="page-title">
+        <span class="eyebrow">CONTROLE FINANCEIRO</span>
+        <h1>Conciliação financeira</h1>
+        <p>Compare o relatório do BI com a base oficial, revise as divergências e grave somente os lotes aprovados.</p>
+    </div>
+    <div class="header-actions">
+        <button
+            id="btn-run-sim"
+            class="btn btn-primary reconciliation-primary-action"
+            type="button"
+            {% if not can_simulate %}disabled aria-disabled="true" title="Seu perfil permite apenas consultar esta página."{% endif %}
+        >
+            <span class="button-icon" aria-hidden="true">↻</span>
+            <span id="run-sim-label">Executar simulação</span>
+        </button>
+        {% if not can_simulate %}
+        <p class="permission-hint" role="note">O perfil atual pode consultar esta tela, mas não executar simulações. Selecione Analista, Operador, Aprovador ou Administrador no menu superior.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div id="reconciliation-workspace" class="reconciliation-workspace" aria-busy="false">
+    <div class="responsive-split reconciliation-overview">
+        <section class="reconciliation-upload-card" aria-labelledby="bi-upload-title">
+            <div
+                class="dropzone reconciliation-dropzone"
+                id="bi-dropzone"
+                role="button"
+                tabindex="0"
+                aria-controls="bi-file-input"
+                aria-describedby="bi-file-help bi-file-status"
+                aria-label="Selecionar ou arrastar relatório do BI"
+            >
+                <span class="dropzone-icon" aria-hidden="true">⇧</span>
+                <div class="dropzone-copy">
+                    <h2 id="bi-upload-title">Relatório do BI</h2>
+                    <p>Arraste a planilha para esta área ou selecione o arquivo no computador.</p>
+                </div>
+                <span class="dropzone-cta">Selecionar planilha</span>
+                <p id="bi-file-help" class="dropzone-help">Formatos .xlsx e .xlsm · máximo de 20 MB</p>
+            </div>
+
+            <input
+                type="file"
+                id="bi-file-input"
+                class="sr-only"
+                tabindex="-1"
+                accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12"
+                aria-labelledby="bi-upload-title"
+            >
+
+            <div id="selected-file-card" class="selected-file-card" hidden>
+                <span class="selected-file-icon" aria-hidden="true">XLS</span>
+                <div class="selected-file-copy">
+                    <strong id="file-name-display"></strong>
+                    <span id="file-size-display"></span>
+                </div>
+                <button id="btn-remove-file" class="icon-button remove-file-button" type="button" aria-label="Remover arquivo selecionado">×</button>
+            </div>
+
+            <p id="bi-file-error" class="file-validation-message" role="alert" hidden></p>
+            <p id="bi-file-status" class="sr-only" role="status" aria-live="polite"></p>
+            <p class="upload-fallback-note">Sem upload, a simulação usa o relatório padrão configurado no ambiente.</p>
+        </section>
+
+        <section class="card-kpi reconciliation-summary-card" aria-labelledby="simulation-summary-title">
+            <div class="summary-card-header">
+                <div>
+                    <span class="eyebrow">RESULTADO DO LOTE</span>
+                    <h2 id="simulation-summary-title">Última simulação</h2>
+                </div>
+                <span id="summary-state" class="summary-state-badge">Aguardando análise</span>
+            </div>
+            <div class="metric-grid reconciliation-metrics">
+                <article class="reconciliation-metric metric-open">
+                    <span>Em aberto</span>
+                    <strong id="sim-em-aberto">0</strong>
+                    <small>Registros conciliados</small>
+                </article>
+                <article class="reconciliation-metric metric-divergent">
+                    <span>Divergentes</span>
+                    <strong id="sim-divergente">0</strong>
+                    <small>Valores incompatíveis</small>
+                </article>
+                <article class="reconciliation-metric metric-missing">
+                    <span>Sem BI</span>
+                    <strong id="sim-sem-bi">0</strong>
+                    <small>Não localizados</small>
+                </article>
+                <article class="reconciliation-metric metric-review">
+                    <span>Revisar</span>
+                    <strong id="sim-revisar">0</strong>
+                    <small>Exigem validação</small>
+                </article>
+            </div>
+        </section>
+    </div>
+
+    <section class="table-container reconciliation-results" aria-labelledby="reconciliation-results-title">
+        <div class="table-header">
+            <div class="table-title-block">
+                <span class="eyebrow">EVIDÊNCIAS</span>
+                <h2 id="reconciliation-results-title">Fila de conciliação</h2>
+                <span id="lote-id-display" class="batch-status" role="status" aria-live="polite">Nenhuma simulação ativa</span>
+            </div>
+            <div class="table-actions">
+                <label class="sr-only" for="search-sim">Filtrar resultados da conciliação</label>
+                <input type="search" id="search-sim" class="input-search" placeholder="Filtrar por NF, cliente ou operadora" autocomplete="off">
+                {% if can_apply %}
+                <button id="btn-apply-batch" class="btn btn-success" type="button" hidden>
+                    <span class="button-icon" aria-hidden="true">✓</span>
+                    <span id="apply-batch-label">Revisar e gravar lote</span>
+                </button>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if not can_apply %}
+        <p class="approval-access-note">A gravação definitiva fica disponível apenas para os perfis Aprovador e Administrador.</p>
+        {% endif %}
+
+        <div class="table-scroll reconciliation-table-scroll">
+            <table id="table-sim">
+                <caption class="sr-only">Itens e evidências da simulação de conciliação financeira</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">ID base</th>
+                        <th scope="col">Operadora</th>
+                        <th scope="col">Cliente</th>
+                        <th scope="col">NF</th>
+                        <th scope="col">Parcela</th>
+                        <th scope="col">Valor base</th>
+                        <th scope="col">Valor BI</th>
+                        <th scope="col">Status sugerido</th>
+                        <th scope="col">Confiança</th>
+                        <th scope="col">Evidências / motivo</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-sim" aria-live="polite">
+                    <tr class="reconciliation-empty-row">
+                        <td colspan="10">
+                            <div class="empty-state reconciliation-empty-state">
+                                <strong>Pronto para conciliar</strong>
+                                <span>Selecione um relatório ou use a fonte padrão e execute uma simulação.</span>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+{% if can_apply %}
+<dialog id="apply-confirm-dialog" class="reconciliation-dialog" aria-labelledby="apply-dialog-title" aria-describedby="apply-dialog-description">
+    <div class="dialog-content">
+        <span class="dialog-icon" aria-hidden="true">✓</span>
+        <div class="dialog-copy">
+            <span class="eyebrow">CONFIRMAÇÃO NECESSÁRIA</span>
+            <h2 id="apply-dialog-title">Gravar lote na base oficial?</h2>
+            <p id="apply-dialog-description">Revise os dados antes de confirmar. Essa ação atualiza a planilha oficial e será registrada na auditoria.</p>
+            <dl class="dialog-summary">
+                <div><dt>Lote</dt><dd id="dialog-lote-id">—</dd></div>
+                <div><dt>Registros</dt><dd id="dialog-item-count">0</dd></div>
+            </dl>
+        </div>
+        <div class="dialog-actions">
+            <button id="btn-cancel-apply" class="btn btn-secondary" type="button">Voltar e revisar</button>
+            <button id="btn-confirm-apply" class="btn btn-success" type="button">
+                <span class="button-icon" aria-hidden="true">✓</span>
+                <span id="confirm-apply-label">Confirmar gravação</span>
+            </button>
+        </div>
+    </div>
+</dialog>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+const ALLOWED_FILE_EXTENSIONS = ['.xlsx', '.xlsm'];
+const CAN_SIMULATE = {{ can_simulate|tojson }};
+const CAN_APPLY_BATCH = {{ can_apply|tojson }};
+
+let currentLoteId = null;
+let currentItemCount = 0;
+let isSimulating = false;
+let isApplying = false;
+let selectedUploadFile = null;
+
+const reconciliationElements = {
+    workspace: document.getElementById('reconciliation-workspace'),
+    dropzone: document.getElementById('bi-dropzone'),
+    fileInput: document.getElementById('bi-file-input'),
+    selectedFileCard: document.getElementById('selected-file-card'),
+    fileName: document.getElementById('file-name-display'),
+    fileSize: document.getElementById('file-size-display'),
+    fileError: document.getElementById('bi-file-error'),
+    fileStatus: document.getElementById('bi-file-status'),
+    removeFileButton: document.getElementById('btn-remove-file'),
+    runButton: document.getElementById('btn-run-sim'),
+    runLabel: document.getElementById('run-sim-label'),
+    applyButton: document.getElementById('btn-apply-batch'),
+    applyLabel: document.getElementById('apply-batch-label'),
+    confirmButton: document.getElementById('btn-confirm-apply'),
+    confirmLabel: document.getElementById('confirm-apply-label'),
+    cancelApplyButton: document.getElementById('btn-cancel-apply'),
+    applyDialog: document.getElementById('apply-confirm-dialog'),
+    search: document.getElementById('search-sim'),
+    tbody: document.getElementById('tbody-sim'),
+    batchStatus: document.getElementById('lote-id-display'),
+    summaryState: document.getElementById('summary-state')
+};
+
+function getCsrfToken() {
+    const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : '';
+}
+
+function requestHeaders(extraHeaders = {}) {
+    const csrfToken = getCsrfToken();
+    return csrfToken ? { ...extraHeaders, 'X-CSRF-Token': csrfToken } : extraHeaders;
+}
+
+function parseFileExtension(fileName) {
+    const normalized = String(fileName || '').toLocaleLowerCase('pt-BR');
+    return ALLOWED_FILE_EXTENSIONS.find(extension => normalized.endsWith(extension)) || '';
+}
+
+function formatFileSize(bytes) {
+    const safeBytes = Number.isFinite(Number(bytes)) ? Number(bytes) : 0;
+    if (safeBytes < 1024 * 1024) return `${(safeBytes / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} KB`;
+    return `${(safeBytes / (1024 * 1024)).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
+}
+
+function validateSelectedFile(file) {
+    if (!file) return { valid: true, message: '' };
+    if (!parseFileExtension(file.name)) {
+        return { valid: false, message: 'Formato inválido. Selecione uma planilha .xlsx ou .xlsm.' };
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+        return { valid: false, message: 'O arquivo excede o limite de 20 MB.' };
+    }
+    if (file.size <= 0) {
+        return { valid: false, message: 'O arquivo está vazio. Selecione uma planilha válida.' };
+    }
+    return { valid: true, message: '' };
+}
+
+function setFileError(message) {
+    const safeMessage = String(message || '');
+    reconciliationElements.fileError.textContent = safeMessage;
+    reconciliationElements.fileError.hidden = !safeMessage;
+    reconciliationElements.dropzone.classList.toggle('has-error', Boolean(safeMessage));
+    reconciliationElements.dropzone.setAttribute('aria-invalid', String(Boolean(safeMessage)));
+    if (safeMessage) reconciliationElements.fileStatus.textContent = safeMessage;
+}
+
+function clearSelectedFile(announce = true) {
+    selectedUploadFile = null;
+    reconciliationElements.fileInput.value = '';
+    reconciliationElements.selectedFileCard.hidden = true;
+    reconciliationElements.fileName.textContent = '';
+    reconciliationElements.fileSize.textContent = '';
+    reconciliationElements.dropzone.classList.remove('has-file');
+    setFileError('');
+    if (announce) reconciliationElements.fileStatus.textContent = 'Arquivo removido. A fonte padrão será usada na próxima simulação.';
+}
+
+function showSelectedFile(file) {
+    const validation = validateSelectedFile(file);
+    if (!validation.valid) {
+        clearSelectedFile(false);
+        setFileError(validation.message);
+        showToast(validation.message, 'error');
+        return false;
+    }
+
+    setFileError('');
+    selectedUploadFile = file;
+    reconciliationElements.fileName.textContent = file.name;
+    reconciliationElements.fileSize.textContent = `${formatFileSize(file.size)} · pronto para simular`;
+    reconciliationElements.selectedFileCard.hidden = false;
+    reconciliationElements.dropzone.classList.add('has-file');
+    reconciliationElements.fileStatus.textContent = `Arquivo ${file.name} selecionado e validado.`;
+    return true;
+}
+
+function handleFileSelected(input) {
+    const files = Array.from(input?.files || []);
+    if (!files.length) {
+        clearSelectedFile(false);
+        return false;
+    }
+    if (files.length > 1) {
+        clearSelectedFile(false);
+        setFileError('Selecione apenas uma planilha por simulação.');
+        return false;
+    }
+    return showSelectedFile(files[0]);
+}
+
+function setDroppedFile(fileList) {
+    const files = Array.from(fileList || []);
+    if (files.length !== 1) {
+        clearSelectedFile(false);
+        setFileError('Arraste apenas uma planilha por vez.');
+        return;
+    }
+    const validation = validateSelectedFile(files[0]);
+    if (!validation.valid) {
+        clearSelectedFile(false);
+        setFileError(validation.message);
+        showToast(validation.message, 'error');
+        return;
+    }
+    try {
+        reconciliationElements.fileInput.files = fileList;
+    } catch (_) {}
+    showSelectedFile(files[0]);
+}
+
+function setRequestState(kind, busy) {
+    const anyBusy = busy || isSimulating || isApplying;
+    reconciliationElements.workspace.setAttribute('aria-busy', String(anyBusy));
+    reconciliationElements.workspace.classList.toggle('is-loading', anyBusy);
+    reconciliationElements.runButton.disabled = anyBusy || !CAN_SIMULATE;
+    reconciliationElements.runButton.setAttribute('aria-disabled', String(anyBusy || !CAN_SIMULATE));
+    reconciliationElements.fileInput.disabled = anyBusy;
+    reconciliationElements.removeFileButton.disabled = anyBusy;
+    reconciliationElements.search.disabled = anyBusy;
+    reconciliationElements.dropzone.setAttribute('aria-disabled', String(anyBusy));
+    reconciliationElements.dropzone.tabIndex = anyBusy ? -1 : 0;
+    if (reconciliationElements.applyButton) reconciliationElements.applyButton.disabled = anyBusy;
+    if (reconciliationElements.confirmButton) reconciliationElements.confirmButton.disabled = anyBusy;
+    if (reconciliationElements.cancelApplyButton) reconciliationElements.cancelApplyButton.disabled = anyBusy;
+
+    if (kind === 'simulation') reconciliationElements.runLabel.textContent = busy ? 'Processando planilha…' : 'Executar simulação';
+    if (kind === 'application' && reconciliationElements.confirmLabel) reconciliationElements.confirmLabel.textContent = busy ? 'Gravando lote…' : 'Confirmar gravação';
+}
+
+function resetSimulationView() {
+    currentLoteId = null;
+    currentItemCount = 0;
+    reconciliationElements.batchStatus.textContent = 'Processando o relatório e comparando os registros…';
+    reconciliationElements.summaryState.textContent = 'Em processamento';
+    reconciliationElements.summaryState.className = 'summary-state-badge is-processing';
+    ['sim-em-aberto', 'sim-divergente', 'sim-sem-bi', 'sim-revisar'].forEach(id => {
+        document.getElementById(id).textContent = '—';
+    });
+    reconciliationElements.tbody.innerHTML = `
+        <tr class="reconciliation-loading-row">
+            <td colspan="10">
+                <div class="reconciliation-loading-state" role="status">
+                    <span class="loading-spinner" aria-hidden="true"></span>
+                    <div><strong>Analisando a planilha</strong><span>Isso pode levar alguns segundos.</span></div>
+                </div>
+            </td>
+        </tr>`;
+    if (reconciliationElements.applyButton) reconciliationElements.applyButton.hidden = true;
+}
+
+async function readApiResponse(response, fallbackMessage) {
+    const contentType = response.headers.get('content-type') || '';
+    let payload = {};
+    try {
+        payload = contentType.includes('application/json') ? await response.json() : { detail: await response.text() };
+    } catch (_) {
+        payload = {};
+    }
+    if (!response.ok) {
+        const detail = payload?.detail || payload?.mensagem || fallbackMessage;
+        throw new Error(typeof detail === 'string' ? detail : fallbackMessage);
+    }
+    return payload;
+}
+
+function safeNumber(value) {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : 0;
+}
+
+function formatCurrency(value) {
+    return safeNumber(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+function statusBadgeClass(status) {
+    const classes = {
+        'EM ABERTO': 'badge-em-aberto',
+        'DIVERGENTE': 'badge-divergente',
+        'SEM BI': 'badge-sem-bi',
+        'REVISAR': 'badge-revisar'
+    };
+    return classes[String(status || '').toLocaleUpperCase('pt-BR')] || 'badge-revisar';
+}
+
+function renderSimulation(data) {
+    const loteId = String(data?.lote_id || '');
+    if (!loteId) throw new Error('A simulação foi concluída sem um identificador de lote válido.');
+
+    const items = Array.isArray(data?.items) ? data.items : [];
+    const summary = data?.summary || {};
+    const fileName = String(data?.arquivo_bi || 'Relatório padrão');
+    currentLoteId = loteId;
+    currentItemCount = items.length;
+
+    reconciliationElements.batchStatus.innerHTML = `Lote <strong>${escapeHTML(loteId)}</strong> · ${escapeHTML(fileName)} · ${escapeHTML(items.length)} registros`;
+    reconciliationElements.summaryState.textContent = 'Simulação concluída';
+    reconciliationElements.summaryState.className = 'summary-state-badge is-complete';
+    document.getElementById('sim-em-aberto').innerHTML = escapeHTML(safeNumber(summary.em_aberto));
+    document.getElementById('sim-divergente').innerHTML = escapeHTML(safeNumber(summary.divergente));
+    document.getElementById('sim-sem-bi').innerHTML = escapeHTML(safeNumber(summary.sem_bi));
+    document.getElementById('sim-revisar').innerHTML = escapeHTML(safeNumber(summary.revisar));
+
+    reconciliationElements.tbody.innerHTML = items.length ? items.map(item => {
+        const status = String(item?.status_sugerido || 'REVISAR').toLocaleUpperCase('pt-BR');
+        return `
+            <tr>
+                <td><code>${escapeHTML(item?.id_registro)}</code></td>
+                <td>${escapeHTML(item?.operadora)}</td>
+                <td><strong>${escapeHTML(item?.cliente)}</strong></td>
+                <td>${escapeHTML(item?.nf)}</td>
+                <td>${escapeHTML(item?.parcela)}</td>
+                <td>${escapeHTML(formatCurrency(item?.valor_base))}</td>
+                <td>${escapeHTML(formatCurrency(item?.valor_bi))}</td>
+                <td><span class="badge ${statusBadgeClass(status)}">${escapeHTML(status)}</span></td>
+                <td><strong>${escapeHTML(safeNumber(item?.pontuacao).toLocaleString('pt-BR'))}%</strong></td>
+                <td class="reconciliation-reason">${escapeHTML(item?.motivo)}</td>
+            </tr>`;
+    }).join('') : `
+        <tr class="reconciliation-empty-row">
+            <td colspan="10">
+                <div class="empty-state reconciliation-empty-state">
+                    <strong>Nenhum registro para exibir</strong>
+                    <span>O relatório foi processado, mas não retornou itens de conciliação.</span>
+                </div>
+            </td>
+        </tr>`;
+
+    if (reconciliationElements.applyButton && CAN_APPLY_BATCH) {
+        reconciliationElements.applyButton.hidden = false;
+        reconciliationElements.applyButton.disabled = false;
+    }
+}
+
+function renderSimulationError(message) {
+    reconciliationElements.batchStatus.textContent = 'A simulação não foi concluída';
+    reconciliationElements.summaryState.textContent = 'Falha no processamento';
+    reconciliationElements.summaryState.className = 'summary-state-badge is-error';
+    ['sim-em-aberto', 'sim-divergente', 'sim-sem-bi', 'sim-revisar'].forEach(id => {
+        document.getElementById(id).textContent = '0';
+    });
+    reconciliationElements.tbody.innerHTML = `
+        <tr class="reconciliation-error-row">
+            <td colspan="10">
+                <div class="empty-state reconciliation-error-state" role="alert">
+                    <strong>Não foi possível concluir a simulação</strong>
+                    <span>${escapeHTML(message)}</span>
+                </div>
+            </td>
+        </tr>`;
+}
+
+async function runSimulation() {
+    if (isSimulating || isApplying || !CAN_SIMULATE) return;
+    const selectedFile = selectedUploadFile || reconciliationElements.fileInput.files?.[0];
+    const validation = validateSelectedFile(selectedFile);
+    if (!validation.valid) {
+        setFileError(validation.message);
+        showToast(validation.message, 'error');
+        return;
+    }
+
+    isSimulating = true;
+    resetSimulationView();
+    setRequestState('simulation', true);
+
+    const formData = new FormData();
+    if (selectedFile) formData.append('file', selectedFile, selectedFile.name);
+
+    try {
+        const response = await fetch('/api/reconciliation/simulate', {
+            method: 'POST',
+            body: formData,
+            headers: requestHeaders(),
+            credentials: 'same-origin'
+        });
+        const data = await readApiResponse(response, 'Não foi possível executar a simulação.');
+        renderSimulation(data);
+        showToast(`Simulação do lote ${String(data.lote_id || '')} concluída.`, 'success');
+    } catch (error) {
+        const message = error instanceof Error ? error.message : 'Não foi possível executar a simulação.';
+        renderSimulationError(message);
+        showToast(message, 'error');
+    } finally {
+        isSimulating = false;
+        setRequestState('simulation', false);
+    }
+}
+
+function applyBatch() {
+    if (!CAN_APPLY_BATCH || !currentLoteId || isSimulating || isApplying) return;
+
+    document.getElementById('dialog-lote-id').innerHTML = escapeHTML(currentLoteId);
+    document.getElementById('dialog-item-count').innerHTML = escapeHTML(currentItemCount.toLocaleString('pt-BR'));
+
+    if (reconciliationElements.applyDialog?.showModal) {
+        reconciliationElements.applyDialog.showModal();
+        return;
+    }
+
+    const confirmed = window.confirm(`Confirma a gravação do lote ${currentLoteId} na base oficial? A ação ficará registrada na auditoria.`);
+    if (confirmed) confirmApplyBatch();
+}
+
+async function confirmApplyBatch() {
+    if (!CAN_APPLY_BATCH || !currentLoteId || isSimulating || isApplying) return;
+
+    const loteToApply = currentLoteId;
+    if (reconciliationElements.applyDialog?.open) reconciliationElements.applyDialog.close();
+    isApplying = true;
+    setRequestState('application', true);
+    reconciliationElements.batchStatus.innerHTML = `Gravando o lote <strong>${escapeHTML(loteToApply)}</strong> na base oficial…`;
+
+    try {
+        const response = await fetch('/api/reconciliation/apply', {
+            method: 'POST',
+            headers: requestHeaders({ 'Content-Type': 'application/json' }),
+            credentials: 'same-origin',
+            body: JSON.stringify({ lote_id: loteToApply })
+        });
+        const data = await readApiResponse(response, 'Não foi possível gravar o lote.');
+        reconciliationElements.batchStatus.innerHTML = `Lote <strong>${escapeHTML(loteToApply)}</strong> gravado com sucesso`;
+        reconciliationElements.summaryState.textContent = 'Lote gravado';
+        reconciliationElements.summaryState.className = 'summary-state-badge is-applied';
+        if (reconciliationElements.applyButton) reconciliationElements.applyButton.hidden = true;
+        currentLoteId = null;
+        currentItemCount = 0;
+        showToast(String(data?.mensagem || 'Lote gravado com sucesso.'), 'success');
+    } catch (error) {
+        const message = error instanceof Error ? error.message : 'Não foi possível gravar o lote.';
+        reconciliationElements.batchStatus.innerHTML = `Falha ao gravar o lote <strong>${escapeHTML(loteToApply)}</strong>. Revise os dados e tente novamente.`;
+        showToast(message, 'error');
+    } finally {
+        isApplying = false;
+        setRequestState('application', false);
+    }
+}
+
+reconciliationElements.runButton.addEventListener('click', runSimulation);
+reconciliationElements.fileInput.addEventListener('change', event => handleFileSelected(event.currentTarget));
+reconciliationElements.removeFileButton.addEventListener('click', () => clearSelectedFile(true));
+reconciliationElements.search.addEventListener('input', () => filterTable('search-sim', 'table-sim'));
+
+reconciliationElements.dropzone.addEventListener('click', () => {
+    if (!isSimulating && !isApplying) reconciliationElements.fileInput.click();
+});
+reconciliationElements.dropzone.addEventListener('keydown', event => {
+    if ((event.key === 'Enter' || event.key === ' ') && !isSimulating && !isApplying) {
+        event.preventDefault();
+        reconciliationElements.fileInput.click();
+    }
+});
+
+['dragenter', 'dragover'].forEach(eventName => {
+    reconciliationElements.dropzone.addEventListener(eventName, event => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!isSimulating && !isApplying) reconciliationElements.dropzone.classList.add('dragover');
+    });
+});
+['dragleave', 'drop'].forEach(eventName => {
+    reconciliationElements.dropzone.addEventListener(eventName, event => {
+        event.preventDefault();
+        event.stopPropagation();
+        reconciliationElements.dropzone.classList.remove('dragover');
+    });
+});
+reconciliationElements.dropzone.addEventListener('drop', event => {
+    if (!isSimulating && !isApplying) setDroppedFile(event.dataTransfer?.files);
+});
+
+if (reconciliationElements.applyButton) reconciliationElements.applyButton.addEventListener('click', applyBatch);
+if (reconciliationElements.confirmButton) reconciliationElements.confirmButton.addEventListener('click', confirmApplyBatch);
+if (reconciliationElements.cancelApplyButton) reconciliationElements.cancelApplyButton.addEventListener('click', () => reconciliationElements.applyDialog?.close());
+
+setRequestState('simulation', false);
+</script>
+{% endblock %}
